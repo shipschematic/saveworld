@@ -1,6 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Crisis } from "../domain/index";
 
@@ -43,6 +49,22 @@ import CrisesPage from "./CrisesPage";
 // are current, Myanmar (reviewed 2026-03-02) is stale.
 const NOW = "2026-06-15T12:00:00.000Z";
 
+function LocationProbe() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid="location-search">{location.search}</output>
+      <button type="button" onClick={() => navigate(-1)}>
+        probe back
+      </button>
+      <button type="button" onClick={() => navigate(1)}>
+        probe forward
+      </button>
+    </>
+  );
+}
+
 function renderPage(route = "/crises", now: string | null = NOW) {
   return render(
     <MemoryRouter initialEntries={[route]}>
@@ -53,6 +75,7 @@ function renderPage(route = "/crises", now: string | null = NOW) {
           element={<div>crisis profile placeholder</div>}
         />
       </Routes>
+      <LocationProbe />
     </MemoryRouter>
   );
 }
@@ -256,6 +279,116 @@ describe("crisis directory (ticket 04)", () => {
     const preview = screen.getByRole("region", { name: /selected crisis/i });
     expect(
       within(preview).getByRole("heading", { name: /Gaza/ })
+    ).toBeInTheDocument();
+  });
+
+  it("deep link restores search text, filters and checkbox state (ticket 31)", () => {
+    renderPage(
+      "/crises?q=ukraine&category=conflict&status=ongoing&region=europe"
+    );
+    const search = screen.getByLabelText(/search crises/i) as HTMLInputElement;
+    expect(search.value).toBe("ukraine");
+    expect(screen.getByLabelText(/natural disaster/i)).not.toBeChecked();
+    expect(screen.getByLabelText(/^conflict$/i)).toBeChecked();
+    expect(screen.getByLabelText(/^ongoing$/i)).toBeChecked();
+    expect(screen.getByLabelText(/^europe$/i)).toBeChecked();
+    expect(
+      screen.getByRole("heading", { name: /Ukraine war/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: /Sudan conflict/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it("deep link restores open-opportunities narrowing", () => {
+    renderPage("/crises?open=1");
+    expect(screen.getByLabelText(/open opportunities/i)).toBeChecked();
+    expect(
+      screen.getByRole("heading", { name: /Sudan conflict/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: /Myanmar/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it("unknown filter values in a deep link are ignored, not fatal", () => {
+    renderPage("/crises?category=bogus&status=wat&region=nowhere&open=yes");
+    for (const name of [
+      /Sudan conflict/i,
+      /Ukraine war/i,
+      /Gaza/i,
+      /Myanmar/i,
+    ]) {
+      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
+    }
+  });
+
+  it("search and filter interactions write the URL; toggling off removes the param", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText(/search crises/i), "myanmar");
+    expect(screen.getByTestId("location-search")).toHaveTextContent(
+      "q=myanmar"
+    );
+    await user.click(screen.getByLabelText(/natural disaster/i));
+    expect(screen.getByTestId("location-search")).toHaveTextContent(
+      "category=natural-disaster"
+    );
+    await user.click(screen.getByLabelText(/natural disaster/i));
+    const search = screen.getByTestId("location-search").textContent ?? "";
+    expect(search).toContain("q=myanmar");
+    expect(search).not.toContain("category=");
+  });
+
+  it("clear filters removes discovery params but keeps the crisis selection", async () => {
+    const user = userEvent.setup();
+    renderPage("/crises?crisis=sudan-conflict&q=zzzz-no-match");
+    expect(screen.getByText(/no crises match/i)).toBeInTheDocument();
+    await user.click(
+      screen.getAllByRole("button", { name: /clear filters/i })[0]
+    );
+    const search = screen.getByTestId("location-search").textContent ?? "";
+    expect(search).toContain("crisis=sudan-conflict");
+    expect(search).not.toContain("q=");
+    // Card heading (h3) plus selected-crisis preview heading (h2).
+    expect(
+      screen.getAllByRole("heading", { name: /Sudan conflict/i }).length
+    ).toBeGreaterThan(0);
+  });
+
+  it("Back/Forward restores prior filter and selection states", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter
+        initialEntries={["/crises", "/crises?q=ukraine&crisis=ukraine-war"]}
+        initialIndex={1}
+      >
+        <Routes>
+          <Route path="/crises" element={<CrisesPage now={NOW} />} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByRole("region", { name: /selected crisis/i })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /probe back/i }));
+    expect(screen.getByTestId("location-search")).toHaveTextContent(/^$/);
+    expect(
+      screen.queryByRole("region", { name: /selected crisis/i })
+    ).not.toBeInTheDocument();
+    expect(
+      (screen.getByLabelText(/search crises/i) as HTMLInputElement).value
+    ).toBe("");
+    await user.click(screen.getByRole("button", { name: /probe forward/i }));
+    expect(screen.getByTestId("location-search")).toHaveTextContent(
+      "q=ukraine"
+    );
+    expect(
+      (screen.getByLabelText(/search crises/i) as HTMLInputElement).value
+    ).toBe("ukraine");
+    expect(
+      screen.getByRole("region", { name: /selected crisis/i })
     ).toBeInTheDocument();
   });
 

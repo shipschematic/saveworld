@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyCrisisDiscoveryStateToSearchParams,
   applyCrisisFilters,
   applyNeedFilters,
   applyOpportunityFilters,
   applyOrganizationFilters,
   clearSelectedCrisis,
+  createDefaultCrisisDiscoveryState,
   createDefaultFilters,
+  crisisDiscoveryStateFromSearchParams,
   getSelectedCrisisIdFromSearchParams,
   resolveSelectedCrisis,
   selectCrisis,
@@ -348,5 +351,95 @@ describe("selected crisis + default state", () => {
     expect(
       getSelectedCrisisIdFromSearchParams(new URLSearchParams())
     ).toBeNull();
+  });
+});
+
+describe("shareable crisis discovery state (ticket 31)", () => {
+  it("empty params parse to the default discovery state", () => {
+    expect(crisisDiscoveryStateFromSearchParams(new URLSearchParams())).toEqual(
+      createDefaultCrisisDiscoveryState()
+    );
+  });
+
+  it("parses keyword, category, status, region and flags from params", () => {
+    const state = crisisDiscoveryStateFromSearchParams(
+      new URLSearchParams(
+        "q=sudan&category=conflict,natural-disaster&status=deteriorating,ongoing&region=africa,europe&open=1&under=1&crisis=sudan-conflict"
+      )
+    );
+    expect(state.searchQuery).toBe("sudan");
+    expect(state.filters.categories).toEqual(["conflict", "natural-disaster"]);
+    expect(state.filters.statuses).toEqual(["ongoing", "deteriorating"]);
+    expect(state.filters.regionIds).toEqual(["africa", "europe"]);
+    expect(state.openOpportunitiesOnly).toBe(true);
+    expect(state.underAddressedOnly).toBe(true);
+  });
+
+  it("ignores invalid values, dedupes, and orders canonically", () => {
+    const state = crisisDiscoveryStateFromSearchParams(
+      new URLSearchParams(
+        "category=natural-disaster,bogus,conflict,conflict&status=wat,ongoing,deteriorating&region=europe,nowhere,africa&open=yes&under=0"
+      )
+    );
+    expect(state.filters.categories).toEqual(["conflict", "natural-disaster"]);
+    expect(state.filters.statuses).toEqual(["ongoing", "deteriorating"]);
+    expect(state.filters.regionIds).toEqual(["africa", "europe"]);
+    expect(state.openOpportunitiesOnly).toBe(false);
+    expect(state.underAddressedOnly).toBe(false);
+  });
+
+  it("serializes non-default state without touching unrelated params", () => {
+    const params = new URLSearchParams("crisis=sudan-conflict&other=keep");
+    const next = applyCrisisDiscoveryStateToSearchParams(params, {
+      filters: {
+        categories: ["conflict"],
+        statuses: [],
+        regionIds: ["europe"],
+        countryCodes: [],
+      },
+      searchQuery: "ukraine war",
+      openOpportunitiesOnly: true,
+      underAddressedOnly: false,
+    });
+    expect(next.get("q")).toBe("ukraine war");
+    expect(next.get("category")).toBe("conflict");
+    expect(next.get("status")).toBeNull();
+    expect(next.get("region")).toBe("europe");
+    expect(next.get("open")).toBe("1");
+    expect(next.get("under")).toBeNull();
+    expect(next.get("crisis")).toBe("sudan-conflict");
+    expect(next.get("other")).toBe("keep");
+    // Input params are not mutated.
+    expect(params.get("q")).toBeNull();
+  });
+
+  it("default state removes discovery params (clean URL)", () => {
+    const next = applyCrisisDiscoveryStateToSearchParams(
+      new URLSearchParams("q=x&category=conflict&open=1&crisis=ukraine-war"),
+      createDefaultCrisisDiscoveryState()
+    );
+    expect(next.get("q")).toBeNull();
+    expect(next.get("category")).toBeNull();
+    expect(next.get("open")).toBeNull();
+    expect(next.get("crisis")).toBe("ukraine-war");
+  });
+
+  it("round-trips parse(serialize(state)) unchanged", () => {
+    const state: import("./filters").CrisisDiscoveryState = {
+      filters: {
+        categories: ["natural-disaster"],
+        statuses: ["recovery"],
+        regionIds: ["asia-pacific"],
+        countryCodes: [],
+      },
+      searchQuery: "myanmar",
+      openOpportunitiesOnly: false,
+      underAddressedOnly: true,
+    };
+    const params = applyCrisisDiscoveryStateToSearchParams(
+      new URLSearchParams(),
+      state
+    );
+    expect(crisisDiscoveryStateFromSearchParams(params)).toEqual(state);
   });
 });

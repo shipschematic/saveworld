@@ -1,24 +1,12 @@
 import { Suspense, lazy, useCallback, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
-  CRISIS_SEARCH_PARAM,
-  clearSelectedCrisis,
-  createDefaultFilters,
   getAttributionFreshnessAtReferenceInstant,
   resolveReferenceInstant,
   resolveSelectedCrisis,
   sampleDataset,
-  selectCrisis,
-  selectedCrisisFromSearchParams,
 } from "../domain/index";
-import type {
-  Crisis,
-  CrisisCategory,
-  CrisisFilters as CrisisFilterValues,
-  CrisisStatus,
-  RegionId,
-  SelectedCrisisState,
-} from "../domain/index";
+import type { Crisis } from "../domain/index";
 import { EmptyState, LoadingState } from "../components/states/States";
 import {
   crisesInBounds,
@@ -31,6 +19,7 @@ import CrisisCard, {
   freshnessText,
 } from "./crises/CrisisCard";
 import CrisisFilters from "./crises/CrisisFilters";
+import { useCrisisDiscoveryState } from "./crises/useCrisisDiscoveryState";
 import MapErrorBoundary from "./crises/MapErrorBoundary";
 import {
   crisisHasOpenOpportunity,
@@ -49,43 +38,46 @@ import {
  *
  * One shared filter model drives both surfaces: the directory list
  * below is the text alternative to the map and works with no globe,
- * no WebGL, and no tiles. Selection lives in the `crisis` URL search
- * parameter (domain `CRISIS_SEARCH_PARAM`, holding a crisis slug) via
- * the domain select/clear/resolve helpers, so a selection made on the
- * map, in the directory, or from a shared link is the same selection
- * everywhere. The MapLibre chunk is lazy-loaded for this route only
- * and failure of the map never takes the directory down.
+ * no WebGL, and no tiles. Since ticket 31 the whole discovery state —
+ * keyword, category/status/region filters, open/under-addressed
+ * narrowing, and selection in the `crisis` URL parameter (holding a
+ * crisis slug) — is URL-backed via `useCrisisDiscoveryState`, shared
+ * identically with the explore surface, so refresh, shared links and
+ * Back/Forward restore the same view. The MapLibre chunk is
+ * lazy-loaded for this route only and failure of the map never takes
+ * the directory down.
  */
 
 // Lazy so maplibre-gl ships only in this route's chunk, never in the
 // initial bundle for visitors who only need the directory list.
 const CrisisMap = lazy(() => import("../components/map/CrisisMap"));
 
-function toggleValue<T>(values: readonly T[], value: T): T[] {
-  return values.includes(value)
-    ? values.filter((v) => v !== value)
-    : [...values, value];
-}
-
 export default function CrisesPage({ now }: { now?: Date | string }) {
   const nowValue = useMemo(() => resolveReferenceInstant(now), [now]);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [crisisFilters, setCrisisFilters] = useState<CrisisFilterValues>(
-    () => createDefaultFilters().crises
-  );
-  const [searchQuery, setSearchQuery] = useState("");
-  const [openOpportunitiesOnly, setOpenOpportunitiesOnly] = useState(false);
-  const [underAddressedOnly, setUnderAddressedOnly] = useState(false);
+  const {
+    discoveryState,
+    selectedState,
+    setSearchQuery,
+    toggleCategory,
+    toggleStatus,
+    toggleRegion,
+    setOpenOpportunitiesOnly,
+    setUnderAddressedOnly,
+    clearFilters,
+    writeSelectedCrisisId,
+  } = useCrisisDiscoveryState();
+  const {
+    filters: crisisFilters,
+    searchQuery,
+    openOpportunitiesOnly,
+    underAddressedOnly,
+  } = discoveryState;
   const [activeLayers, setActiveLayers] = useState<CrisisMapLayers>({
     locations: true,
     areas: true,
   });
   const [mapBounds, setMapBounds] = useState<MapBounds | null>(null);
 
-  const selectedState: SelectedCrisisState = useMemo(
-    () => selectedCrisisFromSearchParams(new URLSearchParams(searchParams)),
-    [searchParams]
-  );
   const selectedCrisis = resolveSelectedCrisis(
     selectedState,
     sampleDataset.crises
@@ -122,55 +114,30 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
     [sourceNameById]
   );
 
-  const writeSelection = useCallback(
-    (next: SelectedCrisisState) => {
-      setSearchParams(
-        (prev) => {
-          const params = new URLSearchParams(prev);
-          if (next.crisisId === null) {
-            params.delete(CRISIS_SEARCH_PARAM);
-          } else {
-            params.set(CRISIS_SEARCH_PARAM, next.crisisId);
-          }
-          return params;
-        },
-        { replace: false }
-      );
-    },
-    [setSearchParams]
-  );
-
   const handleSelectCrisis = useCallback(
     (crisis: Crisis) => {
-      writeSelection(selectCrisis(selectedState, crisis.slug, "map"));
+      writeSelectedCrisisId(crisis.slug);
     },
-    [selectedState, writeSelection]
+    [writeSelectedCrisisId]
   );
 
   const handleToggleSelectedFromList = useCallback(
     (crisis: Crisis) => {
       if (selectedCrisis !== null && selectedCrisis.id === crisis.id) {
-        writeSelection(clearSelectedCrisis(selectedState));
+        writeSelectedCrisisId(null);
       } else {
-        writeSelection(selectCrisis(selectedState, crisis.slug, "directory"));
+        writeSelectedCrisisId(crisis.slug);
       }
     },
-    [selectedCrisis, selectedState, writeSelection]
+    [selectedCrisis, writeSelectedCrisisId]
   );
 
   const handleClearSelection = useCallback(() => {
-    writeSelection(clearSelectedCrisis(selectedState));
-  }, [selectedState, writeSelection]);
+    writeSelectedCrisisId(null);
+  }, [writeSelectedCrisisId]);
 
   const handleBoundsChange = useCallback((bounds: MapBounds) => {
     setMapBounds(bounds);
-  }, []);
-
-  const clearFilters = useCallback(() => {
-    setCrisisFilters(createDefaultFilters().crises);
-    setSearchQuery("");
-    setOpenOpportunitiesOnly(false);
-    setUnderAddressedOnly(false);
   }, []);
 
   const activeLayerNames = [
@@ -380,24 +347,9 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           crisisFilters={crisisFilters}
-          onToggleCategory={(category: CrisisCategory) =>
-            setCrisisFilters((prev) => ({
-              ...prev,
-              categories: toggleValue(prev.categories, category),
-            }))
-          }
-          onToggleStatus={(status: CrisisStatus) =>
-            setCrisisFilters((prev) => ({
-              ...prev,
-              statuses: toggleValue(prev.statuses, status),
-            }))
-          }
-          onToggleRegion={(region: RegionId) =>
-            setCrisisFilters((prev) => ({
-              ...prev,
-              regionIds: toggleValue(prev.regionIds, region),
-            }))
-          }
+          onToggleCategory={toggleCategory}
+          onToggleStatus={toggleStatus}
+          onToggleRegion={toggleRegion}
           openOpportunitiesOnly={openOpportunitiesOnly}
           onOpenOpportunitiesOnlyChange={setOpenOpportunitiesOnly}
           underAddressedOnly={underAddressedOnly}
