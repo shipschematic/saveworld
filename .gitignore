@@ -40,3 +40,16 @@ test-results/
 playwright-report/
 blob-report/
 
+# test coverage
+coverage/
+
+# local working docs (untracked scratch)
+docs/todo/
+docs/audit-report/
+
+# legacy local-markdown tickets (GitHub Issues is the tracker)
+.scratch/
+
+# cloudflare wrangler local state
+.wrangler/
+
