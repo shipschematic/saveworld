@@ -9,6 +9,7 @@ import type {
   CrisisStatus,
   RegionId,
 } from "../../domain/index";
+import { secondaryButtonClass } from "../../components/primitives/typography";
 import { CATEGORY_LABELS, REGION_LABELS, STATUS_LABELS } from "./labels";
 
 /**
@@ -33,13 +34,17 @@ export interface CrisisFiltersProps {
   onClear: () => void;
 }
 
+const inputClass =
+  "mt-2 min-h-11 w-full rounded-md border border-line-strong bg-surface-raised px-3 py-2 text-base text-ink placeholder:text-muted focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const checkboxClass =
-  "mt-0.5 h-5 w-5 shrink-0 rounded border-slate-400 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "size-5 shrink-0 rounded border-line-strong accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 // Ticket 40 (#39 follow-up): the label row is the touch target and must
 // meet the 44px convention (min-h-11); the visible checkbox glyph stays
 // a symbolic 20px, matching the map-marker hit-area/visual split.
 const labelClass =
-  "flex min-h-11 items-center gap-2 text-base text-body-strong";
+  "flex min-h-11 items-center gap-2.5 text-sm text-body-strong";
+const legendClass = "eyebrow";
+const groupClass = "mt-3 flex flex-wrap gap-x-5 gap-y-1";
 
 export default function CrisisFilters({
   searchQuery,
@@ -58,13 +63,10 @@ export default function CrisisFilters({
     <form
       aria-label="Filter crises"
       onSubmit={(event) => event.preventDefault()}
-      className="space-y-5 rounded-lg border border-line-strong bg-neutral-bg p-5"
+      className="space-y-6"
     >
       <div>
-        <label
-          htmlFor="crisis-search"
-          className="block text-base font-semibold text-ink-soft"
-        >
+        <label htmlFor="crisis-search" className={legendClass}>
           Search crises
         </label>
         <input
@@ -73,15 +75,13 @@ export default function CrisisFilters({
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.target.value)}
           placeholder="Name or keyword, e.g. Sudan"
-          className="mt-2 min-h-11 w-full max-w-md rounded-md border border-slate-400 bg-surface px-3 py-2 text-base text-ink-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className={inputClass}
         />
       </div>
 
       <fieldset>
-        <legend className="text-base font-semibold text-ink-soft">
-          Category
-        </legend>
-        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+        <legend className={legendClass}>Category</legend>
+        <div className={groupClass}>
           {CRISIS_CATEGORIES.map((category) => (
             <label key={category} className={labelClass}>
               <input
@@ -97,10 +97,8 @@ export default function CrisisFilters({
       </fieldset>
 
       <fieldset>
-        <legend className="text-base font-semibold text-ink-soft">
-          Crisis status
-        </legend>
-        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+        <legend className={legendClass}>Crisis status</legend>
+        <div className={groupClass}>
           {CRISIS_STATUSES.map((status) => (
             <label key={status} className={labelClass}>
               <input
@@ -116,10 +114,8 @@ export default function CrisisFilters({
       </fieldset>
 
       <fieldset>
-        <legend className="text-base font-semibold text-ink-soft">
-          Region
-        </legend>
-        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+        <legend className={legendClass}>Region</legend>
+        <div className={groupClass}>
           {REGION_IDS.map((region) => (
             <label key={region} className={labelClass}>
               <input
@@ -135,10 +131,8 @@ export default function CrisisFilters({
       </fieldset>
 
       <fieldset>
-        <legend className="text-base font-semibold text-ink-soft">
-          Opportunities and response
-        </legend>
-        <div className="mt-2 space-y-2">
+        <legend className={legendClass}>Opportunities and response</legend>
+        <div className="mt-2 space-y-1">
           <label className={labelClass}>
             <input
               type="checkbox"
@@ -162,7 +156,7 @@ export default function CrisisFilters({
             Only under-addressed crises
           </label>
         </div>
-        <p className="mt-2 max-w-prose text-sm text-body">
+        <p className="mt-3 text-meta leading-relaxed text-body">
           Under-addressed requires documented unmet-need evidence from the
           domain opportunity-gap assessment. Where evidence is unknown the
           assessment is insufficient evidence — never an invented gap, and
@@ -170,11 +164,7 @@ export default function CrisisFilters({
         </p>
       </fieldset>
 
-      <button
-        type="button"
-        onClick={onClear}
-        className="inline-flex min-h-11 items-center rounded-md bg-surface px-4 py-2 font-semibold text-primary-deep ring-1 ring-primary hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      >
+      <button type="button" onClick={onClear} className={secondaryButtonClass}>
         Clear filters
       </button>
     </form>
