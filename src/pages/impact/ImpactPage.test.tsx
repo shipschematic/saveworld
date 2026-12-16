@@ -76,6 +76,18 @@ function cardFor(programme: RegExp) {
   return within(card as HTMLElement);
 }
 
+/**
+ * The summary band is a labelled region; each tile is the nearest div
+ * around its visible label. Tests assert the visible text only, so the
+ * counts must stay honest on their own, not through test hooks.
+ */
+function summaryTile(label: string): HTMLElement {
+  const summary = screen.getByRole("region", { name: /record summary/i });
+  const tile = within(summary).getByText(label).closest("div");
+  expect(tile).not.toBeNull();
+  return tile as HTMLElement;
+}
+
 describe("Humanity in Action impact page", () => {
   it("shows seed organization-reported records with unknown quantities never rendered as zero or outcomes", () => {
     renderImpact();
@@ -122,6 +134,10 @@ describe("Humanity in Action impact page", () => {
       wfp.getByText(/no evidence linked — not independently verified/i)
     ).toBeInTheDocument();
     expect(wfp.getByText("Evidence trail")).toBeInTheDocument();
+    // The group description stays attached to its section.
+    expect(
+      screen.getByText(/reported by the organization itself/i)
+    ).toBeInTheDocument();
     expect(wfp.queryByText("Independently verified")).not.toBeInTheDocument();
 
     // Seed page has no independently-verified group or badge; the phrase
@@ -134,6 +150,66 @@ describe("Humanity in Action impact page", () => {
     expect(
       screen.queryByText("Independently verified")
     ).not.toBeInTheDocument();
+  });
+
+  it("summarises only counts derived from the listed records, with unknown never folded into a total", () => {
+    renderImpact();
+    expect(summaryTile("Records listed")).toHaveTextContent("2");
+    expect(summaryTile("Verified records")).toHaveTextContent("0");
+    expect(summaryTile("Organization-reported")).toHaveTextContent("2");
+    expect(summaryTile("Linked evidence")).toHaveTextContent("0 / 2");
+    expect(summaryTile("Linked evidence")).toHaveTextContent(
+      /records with inspectable evidence/i
+    );
+    // Unknown keeps its own count; it is never presented as zero or an
+    // outcome, and no funding-stage total is offered.
+    expect(
+      screen.getByText(/unknown result quantities: 2 of 2/i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/unknown is not zero/i).length).toBeGreaterThan(
+      0
+    );
+    expect(screen.queryByText(/lives saved/i)).not.toBeInTheDocument();
+  });
+
+  it("draws an inline evidence bar only where a real proportion exists", () => {
+    const { unmount } = renderImpact();
+    expect(
+      summaryTile("Linked evidence").querySelector("[data-evidence-bar]")
+    ).toHaveStyle({ width: "0%" });
+    expect(
+      summaryTile("Records listed").querySelector("[data-evidence-bar]")
+    ).toBeNull();
+    expect(
+      summaryTile("Verified records").querySelector("[data-evidence-bar]")
+    ).toBeNull();
+    unmount();
+
+    renderImpact(verifiedDataset);
+    expect(summaryTile("Records listed")).toHaveTextContent("3");
+    expect(summaryTile("Verified records")).toHaveTextContent("1");
+    expect(summaryTile("Organization-reported")).toHaveTextContent("2");
+    expect(summaryTile("Linked evidence")).toHaveTextContent("1 / 3");
+    // 1 of 3 records has inspectable evidence: a real proportion, not a
+    // decorative sparkline.
+    expect(
+      summaryTile("Linked evidence").querySelector("[data-evidence-bar]")
+    ).toHaveStyle({ width: "33%" });
+  });
+
+  it("keeps each record's evidence trail behind a native disclosure instead of a wall of text", () => {
+    renderImpact(verifiedDataset);
+    const card = cardFor(/verified sample distribution/i);
+    const summary = card.getByText("Evidence trail");
+    const details = summary.closest("details");
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute("open");
+    expect(card.getByText(/1 linked · 1 recorded/i)).toBeInTheDocument();
+    // The evidence itself is present in the document for find, reading
+    // and assistive technology; the disclosure only changes presentation.
+    expect(
+      card.getByText(/independent audit sample confirms/i)
+    ).toBeInTheDocument();
   });
 
   it("labels organization-reported results distinctly from independently verified outcomes with evidence links", () => {
@@ -160,6 +236,11 @@ describe("Humanity in Action impact page", () => {
       verified.getByRole("link", { name: /original reference \(external\)/i })
     ).toHaveAttribute("href", "https://example.org/independent-audit");
     expect(verified.getByText(/distribution gaps remain/i)).toBeInTheDocument();
+    expect(
+      verified.getByText(
+        /labelled independently verified and links to the evidence/i
+      )
+    ).toBeInTheDocument();
     // Evidence trail is inspectable: claim, source attribution, scope,
     // evidence verification/confidence and both dates.
     expect(verified.getByText("Evidence trail")).toBeInTheDocument();
@@ -228,6 +309,19 @@ describe("Humanity in Action impact page", () => {
     expect(
       screen.getByRole("heading", { name: /organization-reported results/i })
     ).toBeInTheDocument();
+  });
+
+  it("keeps evidence-group numbering stable when find hides earlier groups", async () => {
+    const user = userEvent.setup();
+    renderImpact(verifiedDataset);
+    const input = screen.getByRole("searchbox", {
+      name: /find within listed impact records/i,
+    });
+    // The organization-reported group is second in presentation order;
+    // hiding the first group must not renumber it to 01.
+    await user.type(input, "shelter assistance ukraine");
+    expect(screen.getByText(/evidence group 02/i)).toBeInTheDocument();
+    expect(screen.queryByText(/evidence group 01/i)).not.toBeInTheDocument();
   });
 
   it("find with no matches explains that no listed record matches — never absence of need — and clearing restores the groups", async () => {
@@ -316,6 +410,11 @@ describe("Humanity in Action impact page", () => {
     expect(
       screen.getByRole("heading", { name: /no linked evidence/i })
     ).toBeInTheDocument();
+    // A verified label without resolvable evidence is counted as no
+    // linked evidence, never as a verified record.
+    expect(summaryTile("Verified records")).toHaveTextContent("0");
+    expect(summaryTile("Organization-reported")).toHaveTextContent("0");
+    expect(summaryTile("Linked evidence")).toHaveTextContent("0 / 1");
     expect(card.getAllByText(/this record is stale/i).length).toBeGreaterThan(
       0
     );
@@ -350,7 +449,7 @@ describe("Humanity in Action impact page", () => {
       })
     ).not.toBeInTheDocument();
     expect(
-      card.queryByText(/confirmed by the evidence/i)
+      card.queryByText(/links to the evidence shown/i)
     ).not.toBeInTheDocument();
   });
 
