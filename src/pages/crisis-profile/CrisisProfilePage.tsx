@@ -3,10 +3,11 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { assessOpportunityAccess } from "../../components/opportunities/opportunity-access";
 import {
   assessOpportunityGap,
-  getAttributionFreshness,
+  getAttributionFreshnessAtReferenceInstant,
   getTrustClassification,
   isEligibleDonationDestination,
   isTrustedDonationOrganization,
+  resolveReferenceInstant,
   resolveSelectedCrisis,
   sampleDataset,
   selectedCrisisFromSearchParams,
@@ -14,6 +15,7 @@ import {
   type DomainDataset,
   type MoneyAmount,
   type Organization,
+  type ReferenceInstantInput,
   type ReportedQuantity,
   type Source,
 } from "../../domain";
@@ -22,8 +24,9 @@ import {
  * Crisis profile (ticket 05, spec §§4.4D/4.5/4.7/4.9/5).
  *
  * Consumes the ticket-02 domain contract only. Freshness is computed
- * from each record's last-reviewed date as of the dataset capture
- * instant (injectable via `now` for tests); trust is displayed on its
+ * from each record's last-reviewed date at the unified reference
+ * instant (injectable via `now` for tests; the dataset capture date
+ * is provenance only); trust is displayed on its
  * own axis, separately from documented crisis involvement, and a
  * donation call-to-action is rendered only for appeals that satisfy
  * `isEligibleDonationDestination`. Unknown quantities stay unknown —
@@ -86,12 +89,12 @@ function AttributionLine({
 }: {
   attribution: Attribution;
   sourcesById: ReadonlyMap<string, Source>;
-  now: string;
+  now: Date | string;
 }) {
   const sourceNames = attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)
     .join(", ");
-  const freshness = getAttributionFreshness(attribution, now);
+  const freshness = getAttributionFreshnessAtReferenceInstant(attribution, now);
   return (
     <p className="text-sm text-slate-600">
       Source: {sourceNames} · Published {formatDate(attribution.publishedAt)} ·
@@ -131,18 +134,16 @@ export default function CrisisProfilePage({
   now,
 }: {
   dataset?: DomainDataset;
-  now?: string;
+  now?: ReferenceInstantInput;
 }) {
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
-  const referenceNow = now ?? dataset.capturedAt;
-  // Trust/donation eligibility uses the current instant (injectable via
-  // `now` for tests): expired assessments withdraw CTAs in production.
-  // Freshness display above stays at the labelled capture instant.
-  const eligibilityDate = useMemo(
-    () => (now ? new Date(now) : new Date()),
-    [now]
-  );
+  const referenceNow = useMemo(() => resolveReferenceInstant(now), [now]);
+  // One reference instant drives freshness and trust/donation
+  // eligibility on this profile (injectable via `now` for tests):
+  // expired assessments withdraw CTAs in production. The dataset
+  // capture date remains provenance only, shown in the sample note.
+  const eligibilityDate = referenceNow;
 
   const sourcesById = useMemo(
     () => new Map(dataset.sources.map((s) => [s.id, s])),
@@ -199,7 +200,10 @@ export default function CrisisProfilePage({
     );
   }
 
-  const freshness = getAttributionFreshness(crisis.attribution, referenceNow);
+  const freshness = getAttributionFreshnessAtReferenceInstant(
+    crisis.attribution,
+    referenceNow
+  );
   const isStale = freshness === "stale";
 
   const crisisNeeds = dataset.needs.filter((n) => n.crisisId === crisis.id);
@@ -282,8 +286,9 @@ export default function CrisisProfilePage({
           className="mt-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-base text-amber-950"
         >
           {dataset.label} This is sample data captured{" "}
-          {formatDate(dataset.capturedAt)} — not live crisis information.
-          Freshness below is shown as of that capture date; verify current
+          {formatDate(dataset.capturedAt)} — not live crisis information. The
+          capture date is provenance only, not the freshness reference;
+          freshness is assessed at the current reference instant. Verify current
           status at each named source.
         </p>
       ) : null}

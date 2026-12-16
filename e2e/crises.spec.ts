@@ -97,6 +97,25 @@ test("directory stays fully usable when map tiles/styles are unavailable", async
   ).toHaveCount(0);
 });
 
+test("profile and directory freshness agree for the same crisis at the unified instant", async ({
+  page,
+}) => {
+  await page.goto("/crises");
+  const directory = page.getByRole("region", { name: /crisis directory/i });
+  const sudanCard = directory.locator("article", {
+    has: page.getByRole("heading", { name: /Sudan conflict/i }),
+  });
+  await expect(sudanCard.getByText(/Stale/)).toBeVisible();
+  await expect(page.getByText(/Sample data/i).first()).toBeVisible();
+  await expect(page.getByText(/provenance only/i)).toBeVisible();
+
+  await page.goto("/crises/sudan-conflict");
+  await expect(page.getByText(/Freshness: Stale/).first()).toBeVisible();
+  await expect(page.getByText(/Sample data/i).first()).toBeVisible();
+  await expect(page.getByText(/provenance only/i)).toBeVisible();
+  await expect(page.getByText(/captured 15 June 2026/i)).toBeVisible();
+});
+
 test("deep link with crisis parameter restores the preview", async ({
   page,
 }) => {

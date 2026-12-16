@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { getAttributionFreshness } from "../../domain/index";
-import type { Crisis } from "../../domain/index";
+import { getAttributionFreshnessAtReferenceInstant } from "../../domain/index";
+import type { Crisis, ReferenceInstantInput } from "../../domain/index";
 import {
   boundsForCrises,
   crisesInBounds,
@@ -41,6 +41,8 @@ export interface CrisisMapProps {
   activeLayers: CrisisMapLayers;
   onSelectCrisis: (crisis: Crisis) => void;
   onBoundsChange?: (bounds: MapBounds) => void;
+  /** Unified reference instant for stale-marker encoding; defaults to the real current instant. */
+  now?: ReferenceInstantInput;
 }
 
 const AREAS_SOURCE_ID = "crisis-areas";
@@ -74,6 +76,7 @@ export default function CrisisMap({
   activeLayers,
   onSelectCrisis,
   onBoundsChange,
+  now,
 }: CrisisMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -199,7 +202,8 @@ export default function CrisisMap({
     for (const crisis of visibleCrises) {
       const selected = crisis.id === selectedCrisisId;
       const stale =
-        getAttributionFreshness(crisis.attribution, new Date()) === "stale";
+        getAttributionFreshnessAtReferenceInstant(crisis.attribution, now) ===
+        "stale";
       const element = document.createElement("button");
       element.type = "button";
       element.setAttribute("aria-label", `Show ${crisis.name} on map`);
@@ -220,6 +224,7 @@ export default function CrisisMap({
     bounds,
     failed,
     onSelectCrisis,
+    now,
   ]);
 
   // Approximate-areas layer: keep its data and visibility in sync.

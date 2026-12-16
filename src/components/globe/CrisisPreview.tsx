@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import {
-  getAttributionFreshness,
+  getAttributionFreshnessAtReferenceInstant,
   type Crisis,
+  type ReferenceInstantInput,
   type Source,
 } from "../../domain/index";
 import { EmptyState } from "../states/States";
@@ -13,8 +14,8 @@ import {
 interface CrisisPreviewProps {
   crisis: Crisis | null;
   sourcesById: ReadonlyMap<string, Source>;
-  /** Timestamp freshness is assessed against (dataset capture time). */
-  referenceDate: string;
+  /** Unified reference instant freshness is assessed against; defaults to the real current instant. */
+  now?: ReferenceInstantInput;
 }
 
 export function formatReviewDate(isoDateTime: string): string {
@@ -31,13 +32,13 @@ export function formatReviewDate(isoDateTime: string): string {
  * category, severity, freshness + last-reviewed date, and source
  * attribution resolved from attribution.sourceIds. Links onward to the
  * crisis profile route (`/crises/:slug`, built by ticket 05).
- * Freshness is assessed at dataset capture time and labelled as such —
- * stale seed data is shown as stale, never presented as live.
+ * Freshness is assessed at the unified reference instant — stale seed
+ * data is shown as stale, never presented as live.
  */
 export default function CrisisPreview({
   crisis,
   sourcesById,
-  referenceDate,
+  now,
 }: CrisisPreviewProps) {
   if (!crisis) {
     return (
@@ -48,7 +49,10 @@ export default function CrisisPreview({
     );
   }
 
-  const freshness = getAttributionFreshness(crisis.attribution, referenceDate);
+  const freshness = getAttributionFreshnessAtReferenceInstant(
+    crisis.attribution,
+    now
+  );
   const category = CATEGORY_MARKER_ENCODING[crisis.category];
   const statusCue = STATUS_MARKER_CUES[crisis.status];
   const sources = crisis.attribution.sourceIds
@@ -79,10 +83,7 @@ export default function CrisisPreview({
         </div>
         <div>
           <dt className="font-semibold text-slate-600">Freshness</dt>
-          <dd>
-            Freshness: {freshness} at sample capture (
-            {formatReviewDate(referenceDate)})
-          </dd>
+          <dd>Freshness: {freshness}</dd>
         </div>
         <div>
           <dt className="font-semibold text-slate-600">Last reviewed</dt>

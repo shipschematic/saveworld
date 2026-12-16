@@ -4,7 +4,8 @@ import {
   CRISIS_SEARCH_PARAM,
   clearSelectedCrisis,
   createDefaultFilters,
-  getAttributionFreshness,
+  getAttributionFreshnessAtReferenceInstant,
+  resolveReferenceInstant,
   resolveSelectedCrisis,
   sampleDataset,
   selectCrisis,
@@ -67,7 +68,7 @@ function toggleValue<T>(values: readonly T[], value: T): T[] {
 }
 
 export default function CrisesPage({ now }: { now?: Date | string }) {
-  const nowValue = now ?? new Date();
+  const nowValue = useMemo(() => resolveReferenceInstant(now), [now]);
   const [searchParams, setSearchParams] = useSearchParams();
   const [crisisFilters, setCrisisFilters] = useState<CrisisFilterValues>(
     () => createDefaultFilters().crises
@@ -178,7 +179,10 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
   ].filter((name): name is string => name !== null);
 
   const selectedFreshness = selectedCrisis
-    ? getAttributionFreshness(selectedCrisis.attribution, nowValue)
+    ? getAttributionFreshnessAtReferenceInstant(
+        selectedCrisis.attribution,
+        nowValue
+      )
     : null;
 
   return (
@@ -197,7 +201,10 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
             role="note"
             className="mt-4 max-w-prose rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-slate-800"
           >
-            {sampleDataset.label}
+            {sampleDataset.label} Dataset captured{" "}
+            {formatDate(sampleDataset.capturedAt)} — the capture date is
+            provenance only, not the freshness reference. Freshness is assessed
+            at the current reference instant.
           </p>
         ) : null}
       </header>
@@ -261,6 +268,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
               activeLayers={activeLayers}
               onSelectCrisis={handleSelectCrisis}
               onBoundsChange={handleBoundsChange}
+              now={nowValue}
             />
           </Suspense>
         </MapErrorBoundary>
