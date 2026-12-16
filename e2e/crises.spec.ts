@@ -189,6 +189,39 @@ test("operational map markers state encoding in their names, legend explains it,
   ).toBeVisible();
 });
 
+test("activating a map marker brings that crisis into view and focus", async ({
+  page,
+}) => {
+  await page.goto("/crises");
+  const preview = page.getByRole("region", {
+    name: /selected crisis preview/i,
+  });
+
+  // Gaza is the reported case: clicking its marker must reveal Gaza.
+  const gazaMarker = page.getByRole("button", {
+    name: /Gaza.*on map: conflict/,
+  });
+  await expect(gazaMarker).toBeVisible({ timeout: 15_000 });
+  await gazaMarker.click();
+  await expect(page).toHaveURL(/crisis=gaza-humanitarian-emergency/);
+  await expect(preview.getByRole("heading", { name: /Gaza/ })).toBeVisible();
+  await expect(preview).toBeFocused();
+  await expect(preview).toBeInViewport();
+
+  // Another city: reset the view, then select Sudan and check it follows.
+  await page.getByRole("button", { name: /reset map view/i }).click();
+  const sudanMarker = page.getByRole("button", {
+    name: /Sudan.*on map: conflict/,
+  });
+  await expect(sudanMarker).toBeVisible({ timeout: 15_000 });
+  await sudanMarker.click();
+  await expect(page).toHaveURL(/crisis=sudan-conflict/);
+  await expect(
+    preview.getByRole("heading", { name: /Sudan conflict/ })
+  ).toBeVisible();
+  await expect(preview).toBeInViewport();
+});
+
 test("deep link with crisis parameter restores the preview", async ({
   page,
 }) => {

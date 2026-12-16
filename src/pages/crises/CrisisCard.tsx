@@ -88,7 +88,9 @@ export default function CrisisCard({
   const freshness = getAttributionFreshness(crisis.attribution, now);
   return (
     <article
-      className={`flex h-full flex-col rounded-card border bg-surface-raised p-5 transition-colors ${
+      data-crisis-id={crisis.id}
+      tabIndex={-1}
+      className={`flex h-full flex-col rounded-card border bg-surface-raised p-5 transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-focus ${
         selected
           ? "border-primary ring-1 ring-primary"
           : "border-line hover:border-line-strong"

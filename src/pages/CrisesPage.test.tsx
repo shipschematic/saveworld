@@ -10,7 +10,10 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Crisis } from "../domain/index";
 
-const mapState = vi.hoisted(() => ({ throwOnRender: false }));
+const mapState = vi.hoisted(() => ({
+  throwOnRender: false,
+  crisesSeen: [] as Crisis[][],
+}));
 
 vi.mock("../components/map/CrisisMap", () => ({
   default: ({
@@ -23,6 +26,7 @@ vi.mock("../components/map/CrisisMap", () => ({
     onSelectCrisis: (crisis: Crisis) => void;
   }) => {
     if (mapState.throwOnRender) throw new Error("map chunk exploded");
+    mapState.crisesSeen.push(crises);
     const mappable = crises.filter((c) => c.location !== null);
     return (
       <div data-testid="crisis-map">
@@ -87,8 +91,36 @@ function cardFor(name: RegExp): HTMLElement {
   return card;
 }
 
+function stubScrollIntoView() {
+  const scrollIntoView = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: scrollIntoView,
+  });
+  return scrollIntoView;
+}
+
+function stubReducedMotion(matches: boolean) {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: query.includes("prefers-reduced-motion") ? matches : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    }))
+  );
+}
+
 afterEach(() => {
   mapState.throwOnRender = false;
+  mapState.crisesSeen.length = 0;
+  delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -290,6 +322,89 @@ describe("crisis directory (ticket 04)", () => {
     expect(
       within(ukraine).getByRole("button", { name: /selected/i })
     ).toBeInTheDocument();
+  });
+
+  it("selecting on the map scrolls the preview into view and moves focus to it", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = stubScrollIntoView();
+    renderPage();
+    const map = screen.getByTestId("crisis-map");
+    await user.click(
+      within(map).getByRole("button", { name: /Show .*Ukraine.* on map/i })
+    );
+    const preview = screen.getByRole("region", { name: /selected crisis/i });
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: "nearest",
+      behavior: "smooth",
+    });
+    expect(preview).toHaveFocus();
+    expect(preview).toHaveAttribute("tabindex", "-1");
+
+    // Unrelated filter changes keep the selection but must not scroll again.
+    await user.click(screen.getByLabelText(/natural disaster/i));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("map selection scrolls instantly when reduced motion is preferred", async () => {
+    stubReducedMotion(true);
+    const user = userEvent.setup();
+    const scrollIntoView = stubScrollIntoView();
+    renderPage();
+    const map = screen.getByTestId("crisis-map");
+    await user.click(
+      within(map).getByRole("button", { name: /Show .*Gaza.* on map/i })
+    );
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      block: "nearest",
+      behavior: "auto",
+    });
+  });
+
+  it("directory selection does not scroll the page", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = stubScrollIntoView();
+    renderPage();
+    const sudan = cardFor(/Sudan conflict/i);
+    await user.click(
+      within(sudan).getByRole("button", { name: /show on map: Sudan/i })
+    );
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("deep links and Back/Forward restore selection without forcing scrolls", async () => {
+    const user = userEvent.setup();
+    const scrollIntoView = stubScrollIntoView();
+    render(
+      <MemoryRouter
+        initialEntries={["/crises", "/crises?crisis=ukraine-war"]}
+        initialIndex={1}
+      >
+        <Routes>
+          <Route path="/crises" element={<CrisesPage now={NOW} />} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByRole("region", { name: /selected crisis/i })
+    ).toBeInTheDocument();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /probe back/i }));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /probe forward/i }));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("selection-only URL changes do not rebuild the map crisis list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const before = mapState.crisesSeen[mapState.crisesSeen.length - 1];
+    const map = screen.getByTestId("crisis-map");
+    await user.click(
+      within(map).getByRole("button", { name: /Show .*Ukraine.* on map/i })
+    );
+    expect(mapState.crisesSeen[mapState.crisesSeen.length - 1]).toBe(before);
   });
 
   it("restores the selected crisis from the URL deep link", () => {

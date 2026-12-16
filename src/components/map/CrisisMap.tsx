@@ -60,6 +60,12 @@ interface MarkerRecord {
   marker: maplibregl.Marker;
   element: HTMLButtonElement;
   crisis: Crisis;
+  /** Encoding last written to the element, so unchanged markers are skipped. */
+  label: string;
+  title: string;
+  selected: boolean;
+  longitude: number;
+  latitude: number;
 }
 
 const containerClassName = (expanded: boolean): string =>
@@ -271,29 +277,55 @@ export default function CrisisMap({
       const stale = freshness === "stale";
       const label = mapMarkerAccessibleName(crisis, freshness, selected);
       const title = `${crisis.location.label}${stale ? " — stale record" : ""}`;
+      const { longitude, latitude } = crisis.location;
       const existing = markersRef.current.get(crisis.id);
       if (existing) {
         existing.crisis = crisis;
-        applyMarkerEncoding(
-          existing.element,
-          crisis,
-          label,
-          title,
-          selected,
-          stale
-        );
-        existing.marker.setLngLat([
-          crisis.location.longitude,
-          crisis.location.latitude,
-        ]);
+        // Re-encode only when something the encoding reads has changed.
+        // Selection changes touch the previous and next selected marker,
+        // not every marker in scope.
+        if (
+          existing.selected !== selected ||
+          existing.label !== label ||
+          existing.title !== title
+        ) {
+          applyMarkerEncoding(
+            existing.element,
+            crisis,
+            label,
+            title,
+            selected,
+            stale
+          );
+          existing.label = label;
+          existing.title = title;
+          existing.selected = selected;
+        }
+        if (
+          existing.longitude !== longitude ||
+          existing.latitude !== latitude
+        ) {
+          existing.marker.setLngLat([longitude, latitude]);
+          existing.longitude = longitude;
+          existing.latitude = latitude;
+        }
       } else {
         const element = document.createElement("button");
         element.type = "button";
         applyMarkerEncoding(element, crisis, label, title, selected, stale);
         const marker = new maplibregl.Marker({ element })
-          .setLngLat([crisis.location.longitude, crisis.location.latitude])
+          .setLngLat([longitude, latitude])
           .addTo(map);
-        const record: MarkerRecord = { marker, element, crisis };
+        const record: MarkerRecord = {
+          marker,
+          element,
+          crisis,
+          label,
+          title,
+          selected,
+          longitude,
+          latitude,
+        };
         element.addEventListener("click", () =>
           onSelectCrisisRef.current(record.crisis)
         );
@@ -304,11 +336,13 @@ export default function CrisisMap({
 
   // Centre the selected crisis when the selection comes from elsewhere
   // (directory, globe deep link). The directory preview remains the
-  // accessible source of truth if the map cannot move.
+  // accessible source of truth if the map cannot move. Crises are read
+  // through the ref: a filter change that refreshes `crises` must not
+  // restart the flight animation, and selecting must not re-filter.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !selectedCrisisId) return;
-    const crisis = getMappableCrises(crises).find(
+    const crisis = getMappableCrises(crisesRef.current).find(
       (c) => c.id === selectedCrisisId
     );
     if (!crisis) return;
@@ -327,7 +361,7 @@ export default function CrisisMap({
     } catch {
       // Preview panel still shows the selection.
     }
-  }, [selectedCrisisId, crises]);
+  }, [selectedCrisisId]);
 
   // Keep the canvas matched to the container when expanded/shrunk.
   useEffect(() => {

@@ -1,4 +1,12 @@
-import { Suspense, lazy, useCallback, useMemo, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router-dom";
 import {
   crisisDiscoveryHref,
@@ -22,6 +30,7 @@ import {
   crisesInBounds,
   getMappableCrises,
 } from "../components/map/map-helpers";
+import { usePrefersReducedMotion } from "../components/globe/webgl";
 import type { MapBounds } from "../components/map/map-helpers";
 import type { CrisisMapLayers } from "../components/map/CrisisMap";
 import CrisisCard, {
@@ -125,6 +134,12 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
   });
   const [mapBounds, setMapBounds] = useState<MapBounds | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(true);
+  const reducedMotion = usePrefersReducedMotion();
+  const previewRef = useRef<HTMLElement | null>(null);
+  const directoryResultsRef = useRef<HTMLDivElement | null>(null);
+  // Set only by a map-marker activation; never by URL restore (deep link,
+  // Back/Forward) or the directory, so those never force a scroll.
+  const pendingMapSelectionRef = useRef<string | null>(null);
 
   const selectedCrisis = resolveSelectedCrisis(
     selectedState,
@@ -162,12 +177,54 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
     [sourceNameById]
   );
 
+  /**
+   * Reveal a selection made on the map: scroll the preview (or the
+   * matching directory card when no preview is rendered) into view with
+   * the least movement, then move focus there. The target is focusable
+   * with tabIndex -1, not added to the tab order.
+   */
+  const revealCrisisSelection = useCallback(
+    (crisisId: string) => {
+      const preview = previewRef.current;
+      const directoryCard =
+        directoryResultsRef.current?.querySelector<HTMLElement>(
+          `[data-crisis-id="${crisisId}"]`
+        );
+      const target = preview ?? directoryCard;
+      if (!target) return;
+      // Browsers always provide scrollIntoView; guard so non-visual
+      // renderers (jsdom) still get the focus move.
+      if (typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({
+          block: "nearest",
+          behavior: reducedMotion ? "auto" : "smooth",
+        });
+      }
+      target.focus({ preventScroll: true });
+    },
+    [reducedMotion]
+  );
+
   const handleSelectCrisis = useCallback(
     (crisis: Crisis) => {
+      if (selectedCrisis?.id === crisis.id) {
+        // Already selected: the URL write below is a no-op, so the
+        // post-render effect would not run; reveal immediately.
+        revealCrisisSelection(crisis.id);
+      } else {
+        pendingMapSelectionRef.current = crisis.id;
+      }
       writeSelectedCrisisId(crisis.slug);
     },
-    [writeSelectedCrisisId]
+    [revealCrisisSelection, selectedCrisis, writeSelectedCrisisId]
   );
+
+  useEffect(() => {
+    const pending = pendingMapSelectionRef.current;
+    if (pending === null || selectedCrisis?.id !== pending) return;
+    pendingMapSelectionRef.current = null;
+    revealCrisisSelection(pending);
+  }, [revealCrisisSelection, selectedCrisis]);
 
   const handleToggleSelectedFromList = useCallback(
     (crisis: Crisis) => {
@@ -345,9 +402,11 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
 
       {selectedCrisis && selectedFreshness ? (
         <section
+          ref={previewRef}
+          tabIndex={-1}
           aria-label="Selected crisis preview"
           aria-live="polite"
-          className="rounded-card border border-primary bg-primary-soft p-5 sm:p-6"
+          className="rounded-card border border-primary bg-primary-soft p-5 focus:outline-2 focus:outline-offset-2 focus:outline-focus sm:p-6"
         >
           <p className={eyebrowClass}>Selected crisis</p>
           <h2 className={`${sectionTitleClass} mt-2`}>{selectedCrisis.name}</h2>
@@ -474,7 +533,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
             </div>
           </aside>
 
-          <div>
+          <div ref={directoryResultsRef}>
             {filteredCrises.length === 0 ? (
               <EmptyState
                 title="No crises match the current filters"

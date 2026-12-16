@@ -79,6 +79,7 @@ vi.mock("maplibre-gl", () => {
     static instances: MockMarker[] = [];
     element: HTMLElement;
     lngLat: unknown;
+    lngLatCalls = 0;
     removed = false;
     constructor(options: { element: HTMLElement }) {
       this.element = options.element;
@@ -86,6 +87,7 @@ vi.mock("maplibre-gl", () => {
     }
     setLngLat(lngLat: unknown) {
       this.lngLat = lngLat;
+      this.lngLatCalls += 1;
       return this;
     }
     addTo() {
@@ -114,7 +116,11 @@ const MockMapClass = (
 const MockMarkerClass = (
   maplibregl as unknown as {
     Marker: {
-      instances: Array<{ element: HTMLElement; removed: boolean }>;
+      instances: Array<{
+        element: HTMLElement;
+        lngLatCalls: number;
+        removed: boolean;
+      }>;
     };
   }
 ).Marker;
@@ -368,6 +374,40 @@ describe("CrisisMap (MapLibre stubbed)", () => {
     expect(MockMarkerClass.instances).toHaveLength(created);
     expect(sudan?.removed).toBe(true);
     expect(markerFor(/Sudan/i)).toBeUndefined();
+  });
+
+  it("selection change keeps marker instances and never repositions them", () => {
+    const { rerender, onSelectCrisis } = renderMap({
+      now: "2026-06-15T12:00:00.000Z",
+    });
+    const before = MockMarkerClass.instances.map((marker) => ({
+      element: marker.element,
+      lngLatCalls: marker.lngLatCalls,
+    }));
+    expect(before.length).toBeGreaterThan(0);
+    for (const marker of before) expect(marker.lngLatCalls).toBe(1);
+
+    rerender(
+      <CrisisMap
+        crises={sampleDataset.crises}
+        selectedCrisisId="crisis-sudan-conflict"
+        activeLayers={{ locations: true }}
+        onSelectCrisis={onSelectCrisis}
+        now="2026-06-15T12:00:00.000Z"
+      />
+    );
+
+    expect(MockMarkerClass.instances).toHaveLength(before.length);
+    MockMarkerClass.instances.forEach((marker, index) => {
+      expect(marker.element).toBe(before[index].element);
+      // Selection only re-encodes; coordinates must not be written again.
+      expect(marker.lngLatCalls).toBe(before[index].lngLatCalls);
+    });
+    const pressed = MockMarkerClass.instances.filter(
+      (marker) => marker.element.getAttribute("aria-pressed") === "true"
+    );
+    expect(pressed).toHaveLength(1);
+    expect(pressed[0].element.getAttribute("aria-label")).toMatch(/selected/i);
   });
 
   it("expands the map to a full-screen pattern and shrinks it back, resizing the map", () => {

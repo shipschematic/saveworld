@@ -34,10 +34,20 @@ function toggleValue<T>(values: readonly T[], value: T): T[] {
 export function useCrisisDiscoveryState() {
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // Selection (`crisis`) is not part of the discovery state. Keying the
+  // parse on the discovery params only keeps the same state object when
+  // the user selects a crisis, so the directory filter result and the
+  // map's crisis list keep their identity instead of being rebuilt.
+  const discoveryKey = useMemo(() => {
+    const params = new URLSearchParams(searchParams);
+    params.delete(CRISIS_SEARCH_PARAM);
+    return params.toString();
+  }, [searchParams]);
+
   const discoveryState: CrisisDiscoveryState = useMemo(
     () =>
-      crisisDiscoveryStateFromSearchParams(new URLSearchParams(searchParams)),
-    [searchParams]
+      crisisDiscoveryStateFromSearchParams(new URLSearchParams(discoveryKey)),
+    [discoveryKey]
   );
 
   const selectedState: SelectedCrisisState = useMemo(
