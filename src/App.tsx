@@ -19,9 +19,11 @@ const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
 const DonatePage = lazy(() => import("./pages/DonatePage"));
 const ImpactPage = lazy(() => import("./pages/ImpactPage"));
 const StoriesPage = lazy(() => import("./pages/StoriesPage"));
-const AboutPage = lazy(() => import("./pages/AboutPage"));
-const MethodologyPage = lazy(() => import("./pages/MethodologyPage"));
-const SourcesPage = lazy(() => import("./pages/SourcesPage"));
+const AboutPage = lazy(() => import("./pages/transparency/AboutPage"));
+const MethodologyPage = lazy(
+  () => import("./pages/transparency/MethodologyPage")
+);
+const SourcesPage = lazy(() => import("./pages/transparency/SourcesPage"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
