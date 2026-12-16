@@ -26,9 +26,22 @@ const ATMOSPHERE_FRAGMENT = /* glsl */ `
   varying vec3 vViewDirection;
 
   void main() {
-    float facing = abs(dot(normalize(vNormal), normalize(vViewDirection)));
-    float rim = pow(1.0 - facing, 3.0);
+    float facing = clamp(
+      abs(dot(normalize(vNormal), normalize(vViewDirection))),
+      0.0,
+      1.0
+    );
+    float edge = 1.0 - facing;
+    // Two layers: a tight bright core at the limb plus a broad soft
+    // halo, so the glow reads as atmosphere rather than a hard ring.
+    float rim = pow(edge, 4.0) * 0.65 + pow(edge, 1.6) * 0.35;
     float alpha = rim * uIntensity;
+    // Interleaved-gradient-noise dither: breaks 8-bit banding in the
+    // low-alpha halo without changing its average brightness.
+    float dither = fract(
+      52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))
+    );
+    alpha += (dither - 0.5) / 255.0;
     if (alpha < 0.004) discard;
     gl_FragColor = vec4(uColor, alpha);
   }
