@@ -1,0 +1,62 @@
+import type { Story } from "../../domain";
+
+/**
+ * Media rendering gate (ticket 10, spec §4.12 dignity/media rights).
+ *
+ * Media is shown only when BOTH rights and consent are confirmed, with
+ * its credit and both confirmations labelled. Anything else is withheld
+ * entirely — no image, no link, no URL in the output — and only a note
+ * (with the recorded credit) explains why. Stories without media render
+ * typographically; no stock or generated crisis imagery is ever used.
+ */
+export default function MediaReferences({
+  mediaReferences,
+  storyTitle,
+}: {
+  mediaReferences: Story["mediaReferences"];
+  storyTitle: string;
+}) {
+  if (mediaReferences.length === 0) {
+    return (
+      <p className="mt-3 text-base text-slate-700">
+        No media is published with this story.
+      </p>
+    );
+  }
+  return (
+    <ul className="mt-4 space-y-4">
+      {mediaReferences.map((media, index) => {
+        if (media.rightsConfirmed && media.consentConfirmed) {
+          return (
+            <li key={`${media.url}-${index}`}>
+              <figure>
+                <img
+                  src={media.url}
+                  alt={`Media for: ${storyTitle}`}
+                  className="max-w-full rounded-md border border-slate-200"
+                />
+                <figcaption className="mt-2 text-sm text-slate-700">
+                  Credit: {media.credit} · Rights confirmed · Consent confirmed
+                </figcaption>
+              </figure>
+            </li>
+          );
+        }
+        return (
+          <li
+            key={`${media.url}-${index}`}
+            className="rounded-md bg-slate-50 px-4 py-3"
+          >
+            <p className="font-semibold text-slate-900">
+              Media withheld — rights and consent are not both confirmed.
+            </p>
+            <p className="mt-1 text-sm text-slate-700">
+              Credit recorded: {media.credit}. The media itself is not shown
+              until rights and consent are confirmed.
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
