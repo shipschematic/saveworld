@@ -11,6 +11,7 @@ import {
 import {
   clampFrameDelta,
   dprForWidth,
+  resolveGlobeFrameloop,
   starfieldPositions,
 } from "./globe-visuals";
 import GlobeAtmosphere from "./GlobeAtmosphere";
@@ -80,20 +81,51 @@ function Starfield() {
 }
 
 /**
- * Pauses the render loop while the tab is hidden and restores the
- * reduced-motion-aware frameloop when it becomes visible again.
+ * Pauses the render loop while the tab is hidden or the globe is scrolled
+ * out of view, and restores the reduced-motion-aware frameloop when it is
+ * visible again.
  */
 function RendererSettings({ reducedMotion }: { reducedMotion: boolean }) {
   const setFrameloop = useThree((state) => state.setFrameloop);
+  const invalidate = useThree((state) => state.invalidate);
+  const gl = useThree((state) => state.gl);
 
   useEffect(() => {
-    const activeFrameloop = reducedMotion ? "demand" : "always";
-    const apply = () =>
-      setFrameloop(document.hidden ? "never" : activeFrameloop);
+    const element = gl.domElement;
+    let globeVisible = true;
+    const apply = () => {
+      const frameloop = resolveGlobeFrameloop({
+        documentHidden: document.hidden,
+        globeVisible,
+        reducedMotion,
+      });
+      setFrameloop(frameloop);
+      // setFrameloop alone does not restart a stopped loop; invalidate
+      // does (and is a no-op while the loop is "never").
+      if (frameloop !== "never") invalidate();
+    };
     apply();
     document.addEventListener("visibilitychange", apply);
-    return () => document.removeEventListener("visibilitychange", apply);
-  }, [reducedMotion, setFrameloop]);
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              globeVisible = entry.isIntersecting;
+              apply();
+            },
+            // Resume slightly before the globe enters the viewport so the
+            // first visible frame is already correct.
+            { rootMargin: "200px" }
+          );
+    observer?.observe(element);
+    return () => {
+      document.removeEventListener("visibilitychange", apply);
+      observer?.disconnect();
+    };
+  }, [gl, invalidate, reducedMotion, setFrameloop]);
 
   return null;
 }

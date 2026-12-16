@@ -235,10 +235,10 @@ export default function GlobeSection({
           </p>
           <p id={instructionsId} className="mt-1 text-sm text-slate-700">
             Keyboard: focus the globe, then use the arrow keys to rotate it.
-            Pointer: drag the globe to rotate. Selection: choose a crisis from
-            the list below — globe markers are visual cues only, and every
-            crisis in the list carries the same category, status, severity and
-            freshness in text.
+            Pointer: drag the globe to rotate. Selection: choose a marker on the
+            globe or a crisis from the list below; both open the same preview
+            and update the shareable link. Every crisis in the list carries the
+            same category, status, severity and freshness in text.
           </p>
         </>
       ) : null}

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   crisisDiscoveryHref,
@@ -8,7 +8,9 @@ import {
   type Crisis,
   type ReferenceInstantInput,
 } from "../domain/index";
-import CrisisList from "../components/globe/CrisisList";
+import CrisisList, {
+  type CrisisRevealRequest,
+} from "../components/globe/CrisisList";
 import CrisisPreview from "../components/globe/CrisisPreview";
 import GlobeSection from "../components/globe/GlobeSection";
 import { EmptyState } from "../components/states/States";
@@ -72,12 +74,50 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
   // does) so narrowing never silently drops the selected crisis.
   const selectedCrisis =
     resolveSelectedCrisis(selectedState, sampleDataset.crises) ?? null;
-  const crisesWithLocation = crises.filter((crisis) => crisis.location);
+  const crisesWithLocation = useMemo(
+    () => crises.filter((crisis) => crisis.location),
+    [crises]
+  );
 
-  const handleSelect = (crisis: Crisis) => {
-    // Shareable slug in the URL; resolveSelectedCrisis matches id or slug.
-    writeSelectedCrisisId(crisis.slug);
-  };
+  // A selection made on the globe also reveals its row in the list: the
+  // canvas gives no visible feedback on its own, especially when the list
+  // is below the fold. List clicks keep the list where the user left it.
+  const [revealRequest, setRevealRequest] =
+    useState<CrisisRevealRequest | null>(null);
+  const revealNonceRef = useRef(0);
+  // The URL writer changes identity on every navigation; keep the latest in
+  // a ref so the selection callbacks stay stable and markers can bail out
+  // of re-rendering when their own props did not change.
+  const writeSelectedCrisisIdRef = useRef(writeSelectedCrisisId);
+  useEffect(() => {
+    writeSelectedCrisisIdRef.current = writeSelectedCrisisId;
+  }, [writeSelectedCrisisId]);
+
+  const handleSelect = useCallback(
+    (crisis: Crisis, source: "globe" | "directory") => {
+      // Shareable slug in the URL; resolveSelectedCrisis matches id or slug.
+      writeSelectedCrisisIdRef.current(crisis.slug);
+      if (source === "globe") {
+        revealNonceRef.current += 1;
+        setRevealRequest({
+          crisisId: crisis.id,
+          nonce: revealNonceRef.current,
+        });
+      } else {
+        setRevealRequest(null);
+      }
+    },
+    []
+  );
+
+  const handleGlobeSelect = useCallback(
+    (crisis: Crisis) => handleSelect(crisis, "globe"),
+    [handleSelect]
+  );
+  const handleListSelect = useCallback(
+    (crisis: Crisis) => handleSelect(crisis, "directory"),
+    [handleSelect]
+  );
 
   return (
     <div>
@@ -152,7 +192,7 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
             <GlobeSection
               crises={crisesWithLocation}
               selectedCrisisId={selectedCrisis?.id ?? null}
-              onSelect={(crisis) => handleSelect(crisis)}
+              onSelect={handleGlobeSelect}
             />
           </div>
 
@@ -168,7 +208,8 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
                   crises={crises}
                   selectedCrisisId={selectedCrisis?.id ?? null}
                   now={referenceInstant}
-                  onSelect={(crisis) => handleSelect(crisis)}
+                  onSelect={handleListSelect}
+                  revealRequest={revealRequest}
                 />
               </div>
             </div>

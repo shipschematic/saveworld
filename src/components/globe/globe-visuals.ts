@@ -86,6 +86,35 @@ export function dprForWidth(width: number): [number, number] {
   return [1, safeWidth < 640 ? 1.5 : 1.75];
 }
 
+export type GlobeFrameloop = "always" | "demand" | "never";
+
+export interface GlobeFrameloopInput {
+  /** The browser tab is hidden. */
+  documentHidden: boolean;
+  /** The globe canvas intersects the viewport (or is close to it). */
+  globeVisible: boolean;
+  reducedMotion: boolean;
+}
+
+/**
+ * Which render loop the globe should run.
+ *
+ * A hidden tab stops the loop entirely. A globe scrolled out of view falls
+ * back to on-demand rendering: continuous auto-rotation, damping and the
+ * selection pulse stop burning frames offscreen, while any explicit
+ * invalidation (resize, rotation step) still paints. When visible, motion
+ * preference decides between continuous and on-demand.
+ */
+export function resolveGlobeFrameloop({
+  documentHidden,
+  globeVisible,
+  reducedMotion,
+}: GlobeFrameloopInput): GlobeFrameloop {
+  if (documentHidden) return "never";
+  if (!globeVisible) return "demand";
+  return reducedMotion ? "demand" : "always";
+}
+
 export interface StarfieldOptions {
   /** Half-extent on X (world units). */
   extentX?: number;
