@@ -22,7 +22,9 @@ Core journey: DISCOVER, UNDERSTAND, MATCH, ACT, MEASURE.
 
 - React + TypeScript + Vite, client-first, route-level code splitting
 - Package manager: pnpm (lockfile committed, dependencies pinned)
-- Deployment target: Cloudflare Pages; Workers/D1/R2/Queues added progressively
+- Deployment target: Surge static hosting (frontend only, API-free; user
+  decision — deviates from the Cloudflare target in `spec.md` §4.1/§4.15,
+  deviation recorded here)
 - Globe: React Three Fiber / Three.js; operational map: MapLibre GL JS
 - Styling: Tailwind CSS, shadcn/ui, Radix UI
 - Data: TanStack Query; client state: Zustand; routing: React Router
@@ -37,7 +39,7 @@ into the production foundation without an explicit decision.
 
 - Public GitHub repository: https://github.com/shipschematic/saveworld
 - `.surge/` and `CNAME` are git-ignored deployment artefacts. Never commit them.
-- No secrets in source control or browser bundles. Use Cloudflare bindings for secrets.
+- No secrets in source control or browser bundles.
 - This file (`AGENTS.md`) is the agent entry point. Do not create a `CLAUDE.md`.
 
 ## Commands
@@ -49,8 +51,6 @@ into the production foundation without an explicit decision.
 - `pnpm run test:e2e` — browser smoke tests (Playwright; builds and previews)
 - `pnpm run build` — production build to `dist/`
 - `pnpm run preview` — preview the production build locally
-- `pnpm run deploy:pages` — build and deploy `dist/` to Cloudflare Pages
-  project `saveworld` with Wrangler
 - `pnpm run deploy:surge` — build and deploy `dist/` to
   `saveworld.surge.sh` with the Surge CLI (needs `surge` on PATH, or use
   `pnpm dlx surge`). The build copies `dist/index.html` to `dist/200.html`
