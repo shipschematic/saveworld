@@ -1,0 +1,14 @@
+# Worker API config (ticket 12). Deliberately separate from the root
+# wrangler.toml used by `wrangler pages deploy` with --project-name
+# saveworld, so Pages behaviour is unchanged.
+name = "saveworld-api"
+main = "worker/index.ts"
+compatibility_date = "2026-12-16"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "saveworld-db"
+# Real id from `wrangler d1 create saveworld-db` (ticket 12 provisioning).
+# Local development (`wrangler dev --local`) does not use this id.
+database_id = "714ffcc3-06ac-4870-8223-2f8681280743"
+migrations_dir = "migrations"

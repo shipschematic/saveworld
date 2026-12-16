@@ -12,6 +12,12 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "deploy:pages": "pnpm run build && wrangler pages deploy dist --project-name saveworld",
+    "dev:api": "wrangler dev -c wrangler.api.toml",
+    "deploy:api": "wrangler deploy -c wrangler.api.toml",
+    "db:migrate:local": "wrangler d1 migrations apply saveworld-db -c wrangler.api.toml --local",
+    "db:migrate:remote": "wrangler d1 migrations apply saveworld-db -c wrangler.api.toml --remote",
+    "db:seed:local": "wrangler d1 execute saveworld-db -c wrangler.api.toml --local --file=worker/seed.sql",
+    "db:seed:remote": "wrangler d1 execute saveworld-db -c wrangler.api.toml --remote --file=worker/seed.sql",
     "prepare": "husky"
   },
   "devDependencies": {
