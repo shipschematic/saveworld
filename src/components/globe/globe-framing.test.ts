@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { sampleDataset } from "../../domain/index";
+import { latLonToPosition } from "./marker-encoding";
+import {
+  ATMOSPHERE_SCALE,
+  GLOBE_FIT_RADIUS,
+  GLOBE_RADIUS,
+  cameraDistanceForGlobe,
+  graticulePositions,
+  initialGlobeRotationY,
+} from "./globe-framing";
+
+/** Apply the same Y rotation three.js applies to the spin group. */
+function rotatedZ(
+  latitude: number,
+  longitude: number,
+  rotationY: number
+): number {
+  const [x, , z] = latLonToPosition(latitude, longitude, GLOBE_RADIUS);
+  return -x * Math.sin(rotationY) + z * Math.cos(rotationY);
+}
+
+describe("globe framing (ticket 34, ISSUE-007)", () => {
+  it("fit radius includes the atmosphere halo, not just the sphere", () => {
+    expect(GLOBE_FIT_RADIUS).toBeCloseTo(GLOBE_RADIUS * ATMOSPHERE_SCALE);
+    expect(GLOBE_FIT_RADIUS).toBeGreaterThan(GLOBE_RADIUS);
+  });
+
+  it("camera distance frames the complete sphere at desktop aspect", () => {
+    const distance = cameraDistanceForGlobe({
+      radius: GLOBE_FIT_RADIUS,
+      fovDegrees: 40,
+      aspect: 1440 / 448,
+    });
+    // The old fixed distance (4.2) cropped the 1.6-radius sphere:
+    // visible half-height was 4.2*tan(20°) ≈ 1.53 < 1.6.
+    expect(distance).toBeGreaterThan(4.2);
+    expect(distance * Math.tan((20 * Math.PI) / 180)).toBeGreaterThan(
+      GLOBE_FIT_RADIUS
+    );
+    // Angular radius of the fitted sphere must fit inside the fov.
+    expect(Math.asin(GLOBE_FIT_RADIUS / distance)).toBeLessThanOrEqual(
+      (20 * Math.PI) / 180
+    );
+  });
+
+  it("camera distance frames the complete sphere at mobile aspect", () => {
+    const distance = cameraDistanceForGlobe({
+      radius: GLOBE_FIT_RADIUS,
+      fovDegrees: 40,
+      aspect: 390 / 320,
+    });
+    expect(Math.asin(GLOBE_FIT_RADIUS / distance)).toBeLessThanOrEqual(
+      (20 * Math.PI) / 180
+    );
+  });
+
+  it("camera distance widens for narrow (portrait) containers", () => {
+    const portrait = cameraDistanceForGlobe({
+      radius: GLOBE_FIT_RADIUS,
+      fovDegrees: 40,
+      aspect: 0.6,
+    });
+    const landscape = cameraDistanceForGlobe({
+      radius: GLOBE_FIT_RADIUS,
+      fovDegrees: 40,
+      aspect: 2.5,
+    });
+    expect(portrait).toBeGreaterThan(landscape);
+  });
+
+  it("default rotation puts every located sample crisis on the front hemisphere", () => {
+    const located = sampleDataset.crises.filter((crisis) => crisis.location);
+    expect(located.length).toBeGreaterThan(1);
+    const rotationY = initialGlobeRotationY(
+      located.map((crisis) => crisis.location!.longitude)
+    );
+    for (const crisis of located) {
+      const { latitude, longitude } = crisis.location!;
+      // Front hemisphere, with margin: z comfortably positive, not at limb.
+      expect(rotatedZ(latitude, longitude, rotationY)).toBeGreaterThan(
+        GLOBE_RADIUS * 0.35
+      );
+    }
+  });
+
+  it("preferred (selected-crisis) longitude faces the camera centred", () => {
+    const rotationY = initialGlobeRotationY([30.5, 96.0], 96.0);
+    expect(rotatedZ(21.9, 96.0, rotationY)).toBeGreaterThan(GLOBE_RADIUS * 0.9);
+  });
+
+  it("rotation handles the dateline wrap without pointing at the far side", () => {
+    const rotationY = initialGlobeRotationY([179, -179, 175]);
+    for (const longitude of [179, -179, 175]) {
+      expect(rotatedZ(10, longitude, rotationY)).toBeGreaterThan(
+        GLOBE_RADIUS * 0.35
+      );
+    }
+  });
+
+  it("rotation is unchanged for an empty longitude list", () => {
+    expect(initialGlobeRotationY([])).toBe(0);
+  });
+});
+
+describe("graticule (legible geography cues)", () => {
+  it("every graticule point lies on the sphere surface", () => {
+    const positions = graticulePositions(GLOBE_RADIUS);
+    expect(positions.length).toBeGreaterThan(0);
+    expect(positions.length % 3).toBe(0);
+    for (let i = 0; i < positions.length; i += 3) {
+      const magnitude = Math.hypot(
+        positions[i]!,
+        positions[i + 1]!,
+        positions[i + 2]!
+      );
+      expect(magnitude).toBeCloseTo(GLOBE_RADIUS, 5);
+    }
+  });
+
+  it("graticule includes equator and meridian points (lat/lon lines, not triangulation)", () => {
+    const positions = graticulePositions(GLOBE_RADIUS);
+    const points: Array<[number, number, number]> = [];
+    for (let i = 0; i < positions.length; i += 3) {
+      points.push([positions[i]!, positions[i + 1]!, positions[i + 2]!]);
+    }
+    // Equator: points with y ≈ 0.
+    expect(points.some(([, y]) => Math.abs(y) < 1e-6)).toBe(true);
+    // A parallel other than the equator (e.g. ±20°/±40°/±60° bands).
+    const ys = new Set(points.map(([, y]) => y.toFixed(4)));
+    expect(ys.size).toBeGreaterThan(3);
+  });
+});
