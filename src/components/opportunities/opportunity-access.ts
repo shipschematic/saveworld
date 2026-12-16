@@ -17,16 +17,21 @@ import type {
   TrustAssessment,
   TrustClassification,
 } from "../../domain";
+import { hasSpecificDestination } from "../external-destination";
 
 /**
  * Actionability gate for Contribution Exchange opportunities.
  *
  * An application CTA may be shown only when every check passes:
- * opportunity is open (not closed/withdrawn, closing date not passed),
+ * opportunity is open (not closed/withdrawn, closing date not passed
+ * and recorded — a listing with no closing date is never shown as
+ * currently open, ticket 24),
  * its verification is not unverified, the responsible organization is
  * published and currently trusted (VERIFIED/REVIEWED, expiry-aware),
- * and an official application destination with a last-checked date is
- * recorded. Anything else is displayed flagged, without a CTA — never
+ * and a specific official application destination with a last-checked
+ * date is recorded. A destination that is only the organization's
+ * generic homepage is not a specific application destination.
+ * Anything else is displayed flagged, without a CTA — never
  * as a trusted application route. Applications always stay with the
  * organization; this platform collects none.
  */
@@ -120,11 +125,26 @@ export function assessOpportunityAccess({
   if (closingPassed) {
     reasons.push("The closing date for this opportunity has passed.");
   }
+  if (opportunity.status === "open" && opportunity.closingAt === null) {
+    reasons.push(
+      "No closing date is recorded, so this listing cannot be shown as currently open."
+    );
+  }
   if (opportunity.verificationStatus === "unverified") {
     reasons.push("This opportunity is unverified.");
   }
   if (!opportunity.applicationUrl) {
     reasons.push("No official application destination is recorded.");
+  } else if (
+    organization !== undefined &&
+    !hasSpecificDestination(
+      opportunity.applicationUrl,
+      organization.officialWebsiteUrl
+    )
+  ) {
+    reasons.push(
+      "The recorded application destination is the organization's generic homepage, not a specific application destination."
+    );
   }
   if (!opportunity.lastCheckedAt) {
     reasons.push(

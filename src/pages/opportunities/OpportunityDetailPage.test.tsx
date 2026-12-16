@@ -104,27 +104,26 @@ describe("opportunity detail page", () => {
         )
       ).length
     ).toBeGreaterThan(0);
-    // Closing date: seed has none — stated honestly, not invented.
+    // Closing date: seed has none — stated honestly as unknown, not invented.
     expect(opp.closingAt).toBeNull();
     expect(
-      screen.getByText(/no closing date|closing date.*not recorded/i)
-    ).toBeInTheDocument();
+      screen.getAllByText(/no closing date|closing date.*not recorded/i).length
+    ).toBeGreaterThan(0);
     // Last-checked + freshness.
     expect(screen.getAllByText(/12 June 2026/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/last checked/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/current/i).length).toBeGreaterThan(0);
-    // CTA.
-    const cta = screen.getByRole("link", { name: /apply through/i });
-    expect(cta.getAttribute("href")).toBe(opp.applicationUrl);
-    expect(cta.getAttribute("target")).toBe("_blank");
-    expect(cta.getAttribute("rel")).toContain("noopener");
-    expect(cta.getAttribute("rel")).toContain("noreferrer");
+    // CTA withheld (ticket 24): the seed application destination is the
+    // organization's generic homepage and no closing date is recorded, so
+    // the listing is gated closed with explicit reasons — zero misleading
+    // CTAs.
     expect(
-      screen.getByText(/Applications are handled by the organization/i)
-    ).toBeInTheDocument();
+      screen.queryByRole("link", { name: /apply through/i })
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText(/generic homepage/i).length).toBeGreaterThan(0);
     expect(
-      screen.getByText(/No application is collected by this platform/i)
-    ).toBeInTheDocument();
+      screen.getAllByText(/cannot be shown as currently open/i).length
+    ).toBeGreaterThan(0);
     // Back link, no in-platform application form.
     expect(
       screen
@@ -201,9 +200,77 @@ describe("opportunity detail page", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("eligible specific destination with closing date shows external CTA with last-checked date (ticket 24)", () => {
+    const seed = sampleDataset.opportunities[0];
+    const dataset: DomainDataset = {
+      ...sampleDataset,
+      opportunities: sampleDataset.opportunities.map((o) =>
+        o.id === seed.id
+          ? {
+              ...o,
+              applicationUrl: "https://www.wfp.org/careers",
+              closingAt: "2026-09-30T00:00:00.000Z",
+            }
+          : o
+      ),
+    };
+    renderDetail(seed.slug, dataset);
+    const cta = screen.getByRole("link", { name: /apply through/i });
+    expect(cta.getAttribute("href")).toBe("https://www.wfp.org/careers");
+    expect(cta.getAttribute("target")).toBe("_blank");
+    expect(cta.getAttribute("rel")).toContain("noopener");
+    expect(cta.getAttribute("rel")).toContain("noreferrer");
+    expect(screen.getAllByText(/12 June 2026/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Applications are handled by the organization/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/No application is collected by this platform/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/30 September 2026/)).toBeInTheDocument();
+  });
+
+  it("absent eligibility, time, safety and closing fields read as unknown, with no open claim (ticket 24)", () => {
+    const seed = sampleDataset.opportunities[0];
+    const dataset: DomainDataset = {
+      ...sampleDataset,
+      opportunities: sampleDataset.opportunities.map((o) =>
+        o.id === seed.id
+          ? {
+              ...o,
+              applicationUrl: "https://www.wfp.org/careers",
+              closingAt: null,
+              eligibility: "",
+              requiredQualifications: "   ",
+              timeCommitment: "",
+              safetyAndTrainingRequirements: "",
+            }
+          : o
+      ),
+    };
+    renderDetail(seed.slug, dataset);
+    expect(
+      screen.getAllByText(/Unknown — not specified for this listing/i).length
+    ).toBeGreaterThanOrEqual(4);
+    expect(
+      screen.getByText(/Unknown — no closing date recorded/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/cannot be shown as currently open/i).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("link", { name: /apply through/i })
+    ).not.toBeInTheDocument();
+  });
+
   it("unknown slug shows not-found with a way back, no crash", () => {
     renderDetail("no-such-opportunity");
     expect(screen.getByText(/not found/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /No published opportunity matches “no-such-opportunity”/i
+      )
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /opportunities/i }).getAttribute("href")
     ).toBe("/opportunities");

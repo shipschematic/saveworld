@@ -174,7 +174,9 @@ export default function DonatePage({
         last-checked date, are listed. Appeals whose destination cannot be
         verified, whose operating organization is UNVERIFIED, or whose trust
         assessment has expired are withdrawn from this listing rather than
-        promoted as donation destinations.
+        promoted as donation destinations. A destination that is only the
+        organization&apos;s generic homepage is never presented as a specific
+        donation destination.
       </p>
       <p className="mt-2 max-w-prose text-base text-slate-700">
         Appeals are listed alphabetically by operating organization — not a
@@ -330,9 +332,11 @@ export default function DonatePage({
             Appeals are shown only while their destination is verified, their
             last-checked date is recorded, and their operating
             organization&apos;s trust assessment is current. Appeals that no
-            longer meet those conditions are withdrawn rather than promoted.
-            Missing listings never mean there is no need — check again later or
-            browse a crisis or organization profile.
+            longer meet those conditions are withdrawn rather than promoted, as
+            are appeals whose recorded destination is only the
+            organization&apos;s generic homepage rather than a specific verified
+            donation destination. Missing listings never mean there is no need —
+            check again later or browse a crisis or organization profile.
             {hasActiveFilters
               ? " Use “Clear search and filters” above to reset the current search and filters."
               : ""}

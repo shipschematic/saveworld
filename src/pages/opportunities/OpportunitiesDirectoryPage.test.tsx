@@ -133,20 +133,17 @@ describe("Contribution Exchange directory", () => {
     );
     expect(screen.getByText(/11 June 2026/)).toBeInTheDocument();
 
-    // External application CTAs only, handled by the organization.
-    const ctas = screen.getAllByRole("link", {
-      name: /apply through|view opportunity through/i,
-    });
-    expect(ctas).toHaveLength(3);
-    for (const cta of ctas) {
-      expect(cta.getAttribute("target")).toBe("_blank");
-      expect(cta.getAttribute("rel")).toContain("noopener");
-      expect(cta.getAttribute("rel")).toContain("noreferrer");
-      expect(cta.getAttribute("href")).toMatch(/^https:\/\//);
-    }
+    // Ticket 24: seed opportunities record only the organizations' generic
+    // homepages as application destinations (and no closing dates), so the
+    // external CTAs are withheld with explicit reasons — zero misleading
+    // CTAs. Eligible-branch CTA rendering is proven in the detail tests.
     expect(
-      screen.getAllByText(/Applications are handled by the organization/i)
-        .length
+      screen.queryAllByRole("link", {
+        name: /apply through|view opportunity through/i,
+      })
+    ).toHaveLength(0);
+    expect(
+      screen.getAllByText(/generic homepage/i).length
     ).toBeGreaterThanOrEqual(3);
     expect(
       screen.getByText(/No application is collected by this platform/i)
@@ -273,11 +270,13 @@ describe("Contribution Exchange directory", () => {
     expect(
       within(card).queryByRole("link", { name: /apply through/i })
     ).not.toBeInTheDocument();
-    // Other trusted cards keep their CTA.
+    // Other cards are likewise gated here: the MSF seed destination is the
+    // organization homepage, so no external CTA is shown (ticket 24).
     const msfCard = cardFor("Healthcare expertise");
     expect(
-      within(msfCard).getByRole("link", { name: /apply through/i })
-    ).toBeInTheDocument();
+      within(msfCard).queryByRole("link", { name: /apply through/i })
+    ).not.toBeInTheDocument();
+    expect(within(msfCard).getByText(/generic homepage/i)).toBeInTheDocument();
   });
 
   it("shows empty state and clear-filters restores the list", async () => {

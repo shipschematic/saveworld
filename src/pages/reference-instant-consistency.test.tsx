@@ -198,8 +198,18 @@ describe("one injected instant across content surfaces (ticket 21)", () => {
 
 describe("one injected instant across eligibility surfaces (ticket 21)", () => {
   it("keeps WFP trusted on donation, opportunity and organization surfaces before expiry", () => {
+    // Ticket 24: specific destination fixture (seed homepage is withheld
+    // at every instant; instant semantics remain the variable under test).
+    const specificDataset = {
+      ...sampleDataset,
+      donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
+        appeal.organizationId === "org-wfp"
+          ? { ...appeal, officialDestinationUrl: "https://www.wfp.org/donate" }
+          : appeal
+      ),
+    };
     renderWithRoutes(
-      <DonatePage dataset={sampleDataset} now={BEFORE_EXPIRY} />,
+      <DonatePage dataset={specificDataset} now={BEFORE_EXPIRY} />,
       "/donate"
     );
     expect(screen.getByText(/WFP emergency appeal/)).toBeInTheDocument();
@@ -252,18 +262,37 @@ describe("one injected instant across eligibility surfaces (ticket 21)", () => {
       (a) => a.organizationId === "org-wfp"
     )!;
 
+    // Ticket 24 fixtures: specific (non-homepage) destinations with a
+    // recorded closing date, so instant semantics stay the variable under
+    // test. Seed homepages are withheld regardless of instant.
+    const specificDataset = {
+      ...sampleDataset,
+      donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
+        appeal.id === wfpAppeal.id
+          ? { ...appeal, officialDestinationUrl: "https://www.wfp.org/donate" }
+          : appeal
+      ),
+    };
     const before = getEligibleDonationAppealEntries(
-      sampleDataset,
+      specificDataset,
       BEFORE_EXPIRY
     );
     expect(before.map((e) => e.appeal.id)).toContain(wfpAppeal.id);
 
-    const after = getEligibleDonationAppealEntries(sampleDataset, AFTER_EXPIRY);
+    const after = getEligibleDonationAppealEntries(
+      specificDataset,
+      AFTER_EXPIRY
+    );
     expect(after.map((e) => e.appeal.id)).not.toContain(wfpAppeal.id);
 
-    const opportunity = sampleDataset.opportunities.find(
+    const seedOpportunity = sampleDataset.opportunities.find(
       (o) => o.slug === "wfp-logistics-remote-sample"
     )!;
+    const opportunity = {
+      ...seedOpportunity,
+      applicationUrl: "https://www.wfp.org/careers",
+      closingAt: "2027-06-30T00:00:00.000Z",
+    };
     const accessBefore = assessOpportunityAccess({
       opportunity,
       organization: wfp,

@@ -16,12 +16,50 @@ function ids(dataset: DomainDataset, now: Date = NOW): string[] {
   );
 }
 
+/**
+ * Test-only dataset whose destinations are specific (non-homepage)
+ * verified destinations, so the eligible branch can be exercised
+ * without recording invented destinations in the seed (ticket 24).
+ */
+const specificDataset: DomainDataset = {
+  ...sampleDataset,
+  donationAppeals: sampleDataset.donationAppeals.map((appeal) => {
+    if (appeal.id === "appeal-wfp-sudan")
+      return {
+        ...appeal,
+        officialDestinationUrl: "https://www.wfp.org/donate",
+      };
+    if (appeal.id === "appeal-unhcr-ukraine")
+      return {
+        ...appeal,
+        officialDestinationUrl: "https://www.unhcr.org/donate",
+      };
+    return appeal;
+  }),
+};
+
 describe("eligible donation appeal entries", () => {
-  it("lists only the two sample appeals from verified organizations", () => {
-    expect(ids(sampleDataset).sort()).toEqual([
+  it("lists the two specific-destination sample appeals from verified organizations", () => {
+    expect(ids(specificDataset).sort()).toEqual([
       "appeal-unhcr-ukraine",
       "appeal-wfp-sudan",
     ]);
+  });
+
+  it("withholds seed appeals whose recorded destination is only the organization's homepage", () => {
+    expect(ids(sampleDataset)).toEqual([]);
+  });
+
+  it("fails closed on an unparseable recorded destination", () => {
+    const dataset: DomainDataset = {
+      ...specificDataset,
+      donationAppeals: specificDataset.donationAppeals.map((appeal) =>
+        appeal.id === "appeal-wfp-sudan"
+          ? { ...appeal, officialDestinationUrl: "not a url" }
+          : appeal
+      ),
+    };
+    expect(ids(dataset)).not.toContain("appeal-wfp-sudan");
   });
 
   it("never lists the paused, unverified fictional appeal as a destination", () => {
@@ -30,7 +68,7 @@ describe("eligible donation appeal entries", () => {
 
   it("excludes an active appeal from an UNVERIFIED organization even with a verified destination", () => {
     const dataset: DomainDataset = {
-      ...sampleDataset,
+      ...specificDataset,
       donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
         appeal.id === "appeal-example-collective"
           ? {
@@ -69,8 +107,8 @@ describe("eligible donation appeal entries", () => {
 
   it("keeps an appeal with no linked crisis eligible and resolves its organization and trust", () => {
     const dataset: DomainDataset = {
-      ...sampleDataset,
-      donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
+      ...specificDataset,
+      donationAppeals: specificDataset.donationAppeals.map((appeal) =>
         appeal.id === "appeal-wfp-sudan"
           ? { ...appeal, crisisId: null }
           : appeal
@@ -87,7 +125,7 @@ describe("eligible donation appeal entries", () => {
 });
 
 describe("donation discovery filters", () => {
-  const entries = getEligibleDonationAppealEntries(sampleDataset, NOW);
+  const entries = getEligibleDonationAppealEntries(specificDataset, NOW);
 
   it("default filters keep every eligible appeal", () => {
     expect(

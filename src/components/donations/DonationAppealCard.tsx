@@ -11,6 +11,7 @@ import {
   formatDate,
 } from "../organizations/organization-labels";
 import type { DonationAppealEntry } from "./donation-discovery";
+import { hasSpecificDestination } from "../external-destination";
 
 /**
  * One eligible donation appeal (ticket 08, spec §§4.4F/4.10).
@@ -65,6 +66,13 @@ export default function DonationAppealCard({
 }) {
   const referenceInstant = resolveReferenceInstant(now);
   const { appeal, organization, crisis } = entry;
+  // Defense in depth (ticket 24): discovery already withholds
+  // homepage-only destinations; never render a call to one even if an
+  // entry reaches this card by another path.
+  const specificDestination = hasSpecificDestination(
+    appeal.officialDestinationUrl,
+    organization.officialWebsiteUrl
+  );
   const sourceNames = appeal.attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)
     .join(", ");
@@ -137,22 +145,30 @@ export default function DonationAppealCard({
         {formatDate(appeal.destinationLastCheckedAt)}
       </p>
 
-      <p className="mt-3">
-        <a
-          href={appeal.officialDestinationUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-        >
-          Donate through {organization.name} (external)
-        </a>
-        <span className="mt-2 block text-sm text-slate-700">
-          Official destination operated by {organization.name}. Donations are
-          processed by the organization, never by SAVE THE WORLD. SAVE THE WORLD
-          does not collect donations or store payment information, and no
-          account is needed here.
-        </span>
-      </p>
+      {specificDestination ? (
+        <p className="mt-3">
+          <a
+            href={appeal.officialDestinationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          >
+            Donate through {organization.name} (external)
+          </a>
+          <span className="mt-2 block text-sm text-slate-700">
+            Official destination operated by {organization.name}. Donations are
+            processed by the organization, never by SAVE THE WORLD. SAVE THE
+            WORLD does not collect donations or store payment information, and
+            no account is needed here.
+          </span>
+        </p>
+      ) : (
+        <p className="mt-3 text-base text-slate-800">
+          Donation destination withheld: the recorded destination is the
+          organization&apos;s generic homepage, not a specific verified donation
+          destination. No donation link is shown.
+        </p>
+      )}
 
       {appeal.reportingUrls.length > 0 ? (
         <ul className="mt-3 space-y-1">

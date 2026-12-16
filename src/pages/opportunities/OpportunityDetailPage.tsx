@@ -25,6 +25,16 @@ interface Props {
   now?: ReferenceInstantInput;
 }
 
+/**
+ * Absent detail text reads as explicitly unknown (ticket 24) — never
+ * blank, and never filled with a claim the listing cannot support.
+ */
+function detailTextOrUnknown(value: string): string {
+  return value.trim() !== ""
+    ? value
+    : "Unknown — not specified for this listing";
+}
+
 export default function OpportunityDetailPage({
   dataset = sampleDataset,
   now,
@@ -40,8 +50,8 @@ export default function OpportunityDetailPage({
           Opportunity not found
         </h1>
         <p className="mt-3 text-slate-700">
-          This opportunity is not in the dataset. It may have been withdrawn, or
-          the link may be incorrect.
+          No published opportunity matches “{slug ?? ""}”. It may not exist, may
+          not be published yet, or the link may be incorrect.
         </p>
         <p className="mt-4">
           <Link
@@ -175,35 +185,41 @@ export default function OpportunityDetailPage({
           </div>
           <div>
             <dt className="font-medium text-slate-950">Eligibility</dt>
-            <dd>{opportunity.eligibility}</dd>
+            <dd>{detailTextOrUnknown(opportunity.eligibility)}</dd>
           </div>
           <div>
             <dt className="font-medium text-slate-950">
               Required qualifications
             </dt>
-            <dd>{opportunity.requiredQualifications}</dd>
+            <dd>{detailTextOrUnknown(opportunity.requiredQualifications)}</dd>
           </div>
           <div>
             <dt className="font-medium text-slate-950">Time commitment</dt>
-            <dd>{opportunity.timeCommitment}</dd>
+            <dd>{detailTextOrUnknown(opportunity.timeCommitment)}</dd>
           </div>
           <div>
             <dt className="font-medium text-slate-950">
               Safety and training requirements
             </dt>
-            <dd>{opportunity.safetyAndTrainingRequirements}</dd>
+            <dd>
+              {detailTextOrUnknown(opportunity.safetyAndTrainingRequirements)}
+            </dd>
           </div>
           <div>
             <dt className="font-medium text-slate-950">Closing date</dt>
             <dd>
               {opportunity.closingAt
                 ? formatDate(opportunity.closingAt)
-                : "No closing date recorded"}
+                : "Unknown — no closing date recorded"}
             </dd>
           </div>
           <div>
             <dt className="font-medium text-slate-950">Last checked</dt>
-            <dd>{formatDate(opportunity.lastCheckedAt)}</dd>
+            <dd>
+              {opportunity.lastCheckedAt
+                ? formatDate(opportunity.lastCheckedAt)
+                : "Unknown — not recorded"}
+            </dd>
           </div>
         </dl>
 
