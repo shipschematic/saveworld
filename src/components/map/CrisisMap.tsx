@@ -6,16 +6,22 @@ import type { Crisis, ReferenceInstantInput } from "../../domain/index";
 import {
   boundsForCrises,
   crisesInBounds,
-  featureCollectionForAreas,
   getMappableCrises,
   resolveMapStyleUrl,
 } from "./map-helpers";
 import type { MapBounds } from "./map-helpers";
+import { CATEGORY_MARKER_ENCODING } from "../globe/marker-encoding";
+import { mapMarkerAccessibleName, mapMarkerStyle } from "./map-marker-encoding";
 
 /**
- * Operational map (ticket 04, spec §4.4C): MapLibre GL JS with crisis
- * markers, zoom/pan (MapLibre controls + pointer/touch), and named
- * toggleable layers owned by the parent page.
+ * Operational map (ticket 04, spec §4.4C; encoding per ticket 35):
+ * MapLibre GL JS with crisis markers using the same category glyph and
+ * colour, status cue kind, and severity scale as the globe (see
+ * `map-marker-encoding`), a scale control, and a legend explaining
+ * every encoding. Marker positions are the crises' approximate
+ * locations; no geographic area is drawn around them, because the
+ * data carries no geographic radius (the earlier fixed screen-pixel
+ * "area" circles were removed rather than given an invented radius).
  *
  * Failure contract: any WebGL, style, or tile failure degrades to an
  * inline notice rendered here; the crisis directory on the same page
@@ -25,14 +31,14 @@ import type { MapBounds } from "./map-helpers";
  * Markers are real <button> elements (MapLibre Marker elements), so
  * they are keyboard focusable and operable without a pointer. Map
  * data is scoped to the visible area: markers are re-derived from the
- * directory-filtered crises intersected with the current map bounds.
+ * directory-filtered crises intersected with the current map bounds,
+ * and updated in place — a marker instance survives pan/zoom/filter
+ * changes while its crisis stays in scope.
  */
 
 export interface CrisisMapLayers {
   /** Crisis location markers. */
   locations: boolean;
-  /** Approximate location areas around crisis points. */
-  areas: boolean;
 }
 
 export interface CrisisMapProps {
@@ -45,30 +51,35 @@ export interface CrisisMapProps {
   now?: ReferenceInstantInput;
 }
 
-const AREAS_SOURCE_ID = "crisis-areas";
-const AREAS_LAYER_ID = "crisis-areas-layer";
+interface MarkerRecord {
+  marker: maplibregl.Marker;
+  element: HTMLButtonElement;
+  crisis: Crisis;
+}
 
-const markerStyle = (selected: boolean, stale: boolean): string => {
-  const background = selected ? "#134e4a" : stale ? "#fef3c7" : "#0f766e";
-  const color = selected || !stale ? "#ffffff" : "#92400e";
-  const border = stale && !selected ? "3px solid #b45309" : "3px solid #ffffff";
-  const shadow = selected
-    ? "0 0 0 3px #0f172a"
-    : "0 1px 4px rgba(15, 23, 42, 0.45)";
-  return [
-    "width:28px",
-    "height:28px",
-    "border-radius:9999px",
-    `border:${border}`,
-    `background:${background}`,
-    `color:${color}`,
-    `box-shadow:${shadow}`,
-    "font-size:15px",
-    "line-height:1",
-    "cursor:pointer",
-    "padding:0",
-  ].join(";");
-};
+const containerClassName = (expanded: boolean): string =>
+  expanded
+    ? "h-full w-full overflow-hidden rounded-md border border-slate-300 bg-slate-100"
+    : "h-[420px] w-full overflow-hidden rounded-md border border-slate-300 bg-slate-100";
+
+const mapControlButtonClassName =
+  "inline-flex min-h-11 items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-teal-900 shadow ring-1 ring-slate-300 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800";
+
+/** Write one crisis's encoding (name, pressed state, glyph, style, title) onto a marker element. */
+function applyMarkerEncoding(
+  element: HTMLButtonElement,
+  crisis: Crisis,
+  label: string,
+  title: string,
+  selected: boolean,
+  stale: boolean
+): void {
+  element.setAttribute("aria-label", label);
+  element.setAttribute("aria-pressed", selected ? "true" : "false");
+  element.style.cssText = mapMarkerStyle(crisis, { selected, stale });
+  element.textContent = CATEGORY_MARKER_ENCODING[crisis.category].glyph;
+  element.title = title;
+}
 
 export default function CrisisMap({
   crises,
@@ -80,18 +91,20 @@ export default function CrisisMap({
 }: CrisisMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const markersRef = useRef<Map<string, MarkerRecord>>(new Map());
   const loadedRef = useRef(false);
   const crisesRef = useRef(crises);
-  const layersRef = useRef(activeLayers);
   const onBoundsChangeRef = useRef(onBoundsChange);
+  const onSelectCrisisRef = useRef(onSelectCrisis);
   const [failed, setFailed] = useState(false);
   const [degraded, setDegraded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [bounds, setBounds] = useState<MapBounds | null>(null);
 
   crisesRef.current = crises;
-  layersRef.current = activeLayers;
   onBoundsChangeRef.current = onBoundsChange;
+  onSelectCrisisRef.current = onSelectCrisis;
 
   // Create the map once. Construction or early style errors fail closed
   // to the notice below; errors after a successful load only degrade.
@@ -109,6 +122,7 @@ export default function CrisisMap({
       });
     } catch {
       setFailed(true);
+      setLoading(false);
       return;
     }
     mapRef.current = map;
@@ -120,39 +134,25 @@ export default function CrisisMap({
     } catch {
       // Navigation control is an enhancement; markers still work.
     }
+    try {
+      map.addControl(
+        new maplibregl.ScaleControl({ unit: "imperial" }),
+        "bottom-left"
+      );
+    } catch {
+      // Scale control is an enhancement; markers still work.
+    }
     map.on("error", () => {
       if (!loadedRef.current) {
         setFailed(true);
+        setLoading(false);
       } else {
         setDegraded(true);
       }
     });
     map.on("load", () => {
       loadedRef.current = true;
-      try {
-        map.addSource(AREAS_SOURCE_ID, {
-          type: "geojson",
-          data: featureCollectionForAreas(crisesRef.current),
-        });
-        map.addLayer({
-          id: AREAS_LAYER_ID,
-          type: "circle",
-          source: AREAS_SOURCE_ID,
-          paint: {
-            "circle-radius": 26,
-            "circle-color": "#b45309",
-            "circle-opacity": 0.18,
-            "circle-stroke-color": "#b45309",
-            "circle-stroke-width": 1.5,
-            "circle-stroke-opacity": 0.6,
-          },
-          layout: {
-            visibility: layersRef.current.areas ? "visible" : "none",
-          },
-        });
-      } catch {
-        setDegraded(true);
-      }
+      setLoading(false);
       const initial = boundsForCrises(crisesRef.current);
       if (initial) {
         try {
@@ -180,8 +180,8 @@ export default function CrisisMap({
       onBoundsChangeRef.current?.(next);
     });
     return () => {
-      for (const marker of markersRef.current) marker.remove();
-      markersRef.current = [];
+      for (const record of markersRef.current.values()) record.marker.remove();
+      markersRef.current.clear();
       loadedRef.current = false;
       map.remove();
       if (mapRef.current === map) mapRef.current = null;
@@ -191,62 +191,60 @@ export default function CrisisMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Markers: rebuilt when the filtered set, selection, layer toggle, or
-  // visible bounds change.
+  // Markers: updated in place when the filtered set, selection, layer
+  // toggle, or visible bounds change. Existing marker instances are
+  // reused (encoding refreshed on the same element); only markers for
+  // crises leaving scope are removed and new ones created.
   useEffect(() => {
     const map = mapRef.current;
-    for (const marker of markersRef.current) marker.remove();
-    markersRef.current = [];
+    const desired =
+      !map || failed || !activeLayers.locations
+        ? []
+        : crisesInBounds(getMappableCrises(crises), bounds);
+    const desiredIds = new Set(desired.map((crisis) => crisis.id));
+    for (const [id, record] of [...markersRef.current]) {
+      if (!desiredIds.has(id)) {
+        record.marker.remove();
+        markersRef.current.delete(id);
+      }
+    }
     if (!map || failed || !activeLayers.locations) return;
-    const visibleCrises = crisesInBounds(getMappableCrises(crises), bounds);
-    for (const crisis of visibleCrises) {
+    for (const crisis of desired) {
       const selected = crisis.id === selectedCrisisId;
-      const stale =
-        getAttributionFreshness(crisis.attribution, now) === "stale";
-      const element = document.createElement("button");
-      element.type = "button";
-      element.setAttribute("aria-label", `Show ${crisis.name} on map`);
-      element.setAttribute("aria-pressed", selected ? "true" : "false");
-      element.style.cssText = markerStyle(selected, stale);
-      element.textContent = "●";
-      element.title = `${crisis.location.label}${stale ? " — stale record" : ""}`;
-      element.addEventListener("click", () => onSelectCrisis(crisis));
-      const marker = new maplibregl.Marker({ element })
-        .setLngLat([crisis.location.longitude, crisis.location.latitude])
-        .addTo(map);
-      markersRef.current.push(marker);
+      const freshness = getAttributionFreshness(crisis.attribution, now);
+      const stale = freshness === "stale";
+      const label = mapMarkerAccessibleName(crisis, freshness, selected);
+      const title = `${crisis.location.label}${stale ? " — stale record" : ""}`;
+      const existing = markersRef.current.get(crisis.id);
+      if (existing) {
+        existing.crisis = crisis;
+        applyMarkerEncoding(
+          existing.element,
+          crisis,
+          label,
+          title,
+          selected,
+          stale
+        );
+        existing.marker.setLngLat([
+          crisis.location.longitude,
+          crisis.location.latitude,
+        ]);
+      } else {
+        const element = document.createElement("button");
+        element.type = "button";
+        applyMarkerEncoding(element, crisis, label, title, selected, stale);
+        const marker = new maplibregl.Marker({ element })
+          .setLngLat([crisis.location.longitude, crisis.location.latitude])
+          .addTo(map);
+        const record: MarkerRecord = { marker, element, crisis };
+        element.addEventListener("click", () =>
+          onSelectCrisisRef.current(record.crisis)
+        );
+        markersRef.current.set(crisis.id, record);
+      }
     }
-  }, [
-    crises,
-    selectedCrisisId,
-    activeLayers.locations,
-    bounds,
-    failed,
-    onSelectCrisis,
-    now,
-  ]);
-
-  // Approximate-areas layer: keep its data and visibility in sync.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !loadedRef.current) return;
-    try {
-      const source = map.getSource(AREAS_SOURCE_ID) as
-        maplibregl.GeoJSONSource | undefined;
-      source?.setData(
-        featureCollectionForAreas(crises) as unknown as Parameters<
-          maplibregl.GeoJSONSource["setData"]
-        >[0]
-      );
-      map.setLayoutProperty(
-        AREAS_LAYER_ID,
-        "visibility",
-        activeLayers.areas ? "visible" : "none"
-      );
-    } catch {
-      setDegraded(true);
-    }
-  }, [crises, activeLayers.areas]);
+  }, [crises, selectedCrisisId, activeLayers.locations, bounds, failed, now]);
 
   // Centre the selected crisis when the selection comes from elsewhere
   // (directory, globe deep link). The directory preview remains the
@@ -267,6 +265,15 @@ export default function CrisisMap({
       // Preview panel still shows the selection.
     }
   }, [selectedCrisisId, crises]);
+
+  // Keep the canvas matched to the container when expanded/shrunk.
+  useEffect(() => {
+    try {
+      mapRef.current?.resize();
+    } catch {
+      // Directory remains available.
+    }
+  }, [expanded]);
 
   if (failed) {
     return (
@@ -301,37 +308,92 @@ export default function CrisisMap({
     }
   };
 
+  const categoryLegend = (
+    Object.entries(CATEGORY_MARKER_ENCODING) as Array<
+      [string, { glyph: string; shapeLabel: string }]
+    >
+  )
+    .map(
+      ([category, encoding]) =>
+        `${encoding.glyph} ${category} (${encoding.shapeLabel})`
+    )
+    .join(", ");
+
   return (
-    <div className="relative">
-      {degraded ? (
-        <p
-          role="status"
-          className="mb-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-slate-800"
-        >
-          Some map data failed to load. Crisis markers may be incomplete — the
-          crisis directory below lists every crisis regardless.
-        </p>
-      ) : null}
+    <>
       <div
-        ref={containerRef}
-        role="group"
-        aria-label="Operational map of crises. Pan and zoom with pointer, touch, or mouse. Crisis markers are buttons; the crisis directory below provides a full text alternative."
-        className="h-[420px] w-full overflow-hidden rounded-md border border-slate-300 bg-slate-100"
-      />
-      <button
-        type="button"
-        onClick={resetView}
-        className="absolute left-3 top-3 z-10 inline-flex min-h-11 items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-teal-900 shadow ring-1 ring-slate-300 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+        className={
+          expanded ? "fixed inset-0 z-40 bg-slate-100 p-3" : "relative"
+        }
       >
-        Reset map view
-      </button>
-      <p className="mt-2 text-sm text-slate-600">
-        Amber markers are stale records. Basemap attribution is shown in the map
-        corner.{" "}
-        <span className="font-medium text-slate-800">
-          Text alternative: use the crisis directory below.
-        </span>
-      </p>
-    </div>
+        {degraded ? (
+          <p
+            role="status"
+            className="mb-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-slate-800"
+          >
+            Some map data failed to load. Crisis markers may be incomplete — the
+            crisis directory below lists every crisis regardless.
+          </p>
+        ) : null}
+        <div
+          ref={containerRef}
+          role="group"
+          aria-label="Operational map of crises. Pan and zoom with pointer, touch, or mouse. Crisis markers are buttons; the crisis directory below provides a full text alternative."
+          aria-busy={loading}
+          className={containerClassName(expanded)}
+        />
+        {loading ? (
+          <p
+            role="status"
+            className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-md bg-white px-3 py-2 text-sm font-semibold text-slate-800 shadow ring-1 ring-slate-300"
+          >
+            Loading operational map…
+          </p>
+        ) : null}
+        <div className="absolute left-3 top-3 z-10 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={resetView}
+            className={mapControlButtonClassName}
+          >
+            Reset map view
+          </button>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+            className={mapControlButtonClassName}
+          >
+            {expanded ? "Shrink map" : "Expand map"}
+          </button>
+        </div>
+      </div>
+      <div className="mt-3 max-w-prose space-y-1 text-sm text-slate-700">
+        <p>
+          <span className="font-semibold text-slate-900">Map legend:</span>{" "}
+          Symbol and fill colour show category — {categoryLegend}.
+        </p>
+        <p>
+          Marker size grows with severity level (critical largest, then high,
+          moderate, unknown, low).
+        </p>
+        <p>
+          Status cue: solid outer ring = deteriorating; dashed outline =
+          emerging; dotted outline = recovery; no extra outline = ongoing.
+        </p>
+        <p>
+          Hatched amber fill shows a stale record (also stated in the marker
+          name); a dark border and outer ring show the selected marker (also
+          stated in its name).
+        </p>
+        <p>
+          Marker positions are approximate locations. The scale control shows
+          ground distance; basemap attribution is shown in the map corner.{" "}
+          <span className="font-medium text-slate-800">
+            Text alternative: use the crisis directory below.
+          </span>
+        </p>
+      </div>
+    </>
   );
 }

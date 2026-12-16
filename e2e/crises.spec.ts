@@ -116,6 +116,55 @@ test("profile and directory freshness agree for the same crisis at the unified i
   await expect(page.getByText(/captured 15 June 2026/i)).toBeVisible();
 });
 
+test("operational map markers state encoding in their names, legend explains it, and the map expands", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/crises");
+
+  await expect(page.getByText(/Map legend:/)).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(page.getByText(/Marker size grows with severity/)).toBeVisible();
+  await expect(page.locator(".maplibregl-ctrl-scale")).toBeAttached({
+    timeout: 15000,
+  });
+
+  const sudanMarker = page.getByRole("button", {
+    name: /Sudan conflict.*on map: conflict \(diamond marker\).*deteriorating \(ring cue\).*severity critical.*stale record/i,
+  });
+  await expect(sudanMarker).toBeVisible({ timeout: 15000 });
+  // On the mobile viewport the initial fit can crop Myanmar out of the
+  // visible bounds (markers only render for the visible area), so only
+  // assert its map marker where the whole dataset fits.
+  if (testInfo.project.name === "chromium") {
+    await expect(
+      page.getByRole("button", {
+        name: /Myanmar.*natural-disaster \(triangle cone marker\).*recovery \(flat base ring cue\).*severity moderate/i,
+      })
+    ).toBeVisible({ timeout: 15000 });
+  }
+
+  const expand = page.getByRole("button", { name: /^Expand map$/ });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expand.click();
+  await expect(
+    page.getByRole("button", { name: /^Shrink map$/ })
+  ).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: /^Shrink map$/ }).click();
+  await expect(
+    page.getByRole("button", { name: /^Expand map$/ })
+  ).toHaveAttribute("aria-expanded", "false");
+
+  await sudanMarker.click();
+  await expect(page).toHaveURL(/crisis=sudan-conflict/);
+  const preview = page.getByRole("region", {
+    name: /selected crisis preview/i,
+  });
+  await expect(
+    preview.getByRole("heading", { name: /Sudan conflict/ })
+  ).toBeVisible();
+});
+
 test("deep link with crisis parameter restores the preview", async ({
   page,
 }) => {

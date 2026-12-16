@@ -3,7 +3,6 @@ import { sampleDataset } from "../../domain/index";
 import {
   boundsForCrises,
   crisesInBounds,
-  featureCollectionForAreas,
   getMappableCrises,
   resolveMapStyleUrl,
   DEFAULT_MAP_STYLE_URL,
@@ -58,15 +57,6 @@ describe("map helpers", () => {
       expect(crisis.location!.longitude).toBeLessThanOrEqual(bounds!.east);
       expect(crisis.location!.latitude).toBeGreaterThanOrEqual(bounds!.south);
       expect(crisis.location!.latitude).toBeLessThanOrEqual(bounds!.north);
-    }
-  });
-
-  it("area features carry approximate precision, never an invented exact point claim", () => {
-    const fc = featureCollectionForAreas(sampleDataset.crises);
-    expect(fc.features).toHaveLength(4);
-    for (const feature of fc.features) {
-      expect(feature.properties?.precision).toBe("approximate");
-      expect(feature.properties?.slug).toBeTruthy();
     }
   });
 
