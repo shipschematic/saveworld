@@ -14,5 +14,6 @@ export * from "./reference-instant";
 export * from "./eligibility";
 export * from "./opportunity-gap";
 export * from "./filters";
+export * from "./search";
 export * from "./validate-dataset";
 export * from "./seed-data";

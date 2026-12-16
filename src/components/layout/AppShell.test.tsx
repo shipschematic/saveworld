@@ -13,20 +13,19 @@ function renderApp(route = "/") {
 }
 
 describe("shell interactions", () => {
-  it("search entry point navigates to search placeholder with query", async () => {
+  it("search entry point navigates to results with query (ticket 30)", async () => {
     const user = userEvent.setup();
     renderApp();
     await screen.findByRole("heading", { level: 1, name: /save the world/i });
     await user.type(
       screen.getByRole("searchbox", { name: /search/i }),
-      "flood relief"
+      "sudan"
     );
     await user.click(screen.getByRole("button", { name: /^search$/i }));
     expect(
-      await screen.findByRole("heading", {
-        name: /no results for .flood relief./i,
-      })
+      await screen.findByText(/results for .sudan./i, {}, { timeout: 5000 })
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /crises/i })).toBeVisible();
   });
 
   it("mobile menu button expands navigation and link navigates", async () => {

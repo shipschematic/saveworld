@@ -115,7 +115,10 @@ export default function NeedGapCard({
     .join(", ");
 
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+    <article
+      id={need.id}
+      className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+    >
       <h2 className="text-xl font-bold text-slate-900">
         {humanLabel(need.category)} — {crisis.name}
       </h2>

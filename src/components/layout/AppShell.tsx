@@ -107,6 +107,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0 });
   }, [location.pathname]);
 
+  // Ticket 30: the header box mirrors the URL query on /search, so a
+  // direct load, refresh, Back and Forward all restore it. Typing an
+  // unsubmitted query is never overwritten — this only runs when the
+  // pathname or search string itself changes.
+  useEffect(() => {
+    if (location.pathname !== "/search") return;
+    setQuery(new URLSearchParams(location.search).get("q") ?? "");
+  }, [location.pathname, location.search]);
+
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = query.trim();

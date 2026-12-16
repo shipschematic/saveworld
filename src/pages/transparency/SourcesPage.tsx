@@ -40,7 +40,10 @@ function SourceCard({
 }) {
   const a = source.attribution;
   return (
-    <li className="rounded-md border border-slate-300 p-4">
+    <li
+      id={"source-" + source.id}
+      className="rounded-md border border-slate-300 p-4"
+    >
       <h3 className="text-lg font-bold text-slate-900">{source.name}</h3>
       <p className="mt-1 max-w-prose text-base text-slate-700">
         {source.description}
