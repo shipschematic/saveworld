@@ -130,7 +130,7 @@ test.describe("explore globe", () => {
       // Screenshot the globe container (role="group", ticket 39), not
       // the canvas element: mobile overlay scrollbars can enter a
       // canvas-element clip at the right edge and fake a cropped sphere.
-      const globe = page.getByRole("group", { name: /Stylised 3D globe/i });
+      const globe = page.getByRole("group", { name: /3D Earth globe/i });
       await expect(globe).toBeVisible();
       // Emulated mobile Chrome draws a translucent overlay scrollbar a
       // device pixel wide over the container edge. It is browser chrome,
@@ -342,7 +342,7 @@ test.describe("explore globe", () => {
 
     // Arrow keys on the focusable globe group also rotate (and do not
     // scroll the page away).
-    const group = page.getByRole("group", { name: /Stylised 3D globe/i });
+    const group = page.getByRole("group", { name: /3D Earth globe/i });
     await group.focus();
     await expect(group).toBeFocused();
     await page.keyboard.press("ArrowRight");

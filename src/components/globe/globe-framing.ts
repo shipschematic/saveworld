@@ -21,8 +21,8 @@ import { latLonToPosition } from "./marker-encoding";
 /** Sphere radius in globe-local units. */
 export const GLOBE_RADIUS = 1.6;
 
-/** Atmosphere halo scale relative to the sphere (restrained, ticket 34). */
-export const ATMOSPHERE_SCALE = 1.12;
+/** Atmosphere halo scale relative to the sphere (thin, planetary limb). */
+export const ATMOSPHERE_SCALE = 1.08;
 
 /** Radius the camera must frame completely: sphere plus atmosphere. */
 export const GLOBE_FIT_RADIUS = GLOBE_RADIUS * ATMOSPHERE_SCALE;

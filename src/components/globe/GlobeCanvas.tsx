@@ -15,11 +15,17 @@ import {
   starfieldPositions,
 } from "./globe-visuals";
 import GlobeAtmosphere from "./GlobeAtmosphere";
+import EarthSurface, { GLOBE_SUN_DIRECTION } from "./EarthSurface";
+import EarthClouds from "./EarthClouds";
+import { useEarthTextures } from "./earth-textures";
 import GlobeCameraRig, { GLOBE_CAMERA_FOV } from "./GlobeCameraRig";
 import GlobeControls from "./GlobeControls";
 import GlobeMarker from "./GlobeMarker";
 
 const GLOBE_AXIS_TILT = 0.32;
+
+/** Graticule sits above the cloud shell so the reference grid stays legible. */
+const GRATICULE_RADIUS = GLOBE_RADIUS * 1.012;
 
 interface GlobeCanvasProps {
   crises: readonly Crisis[];
@@ -143,6 +149,8 @@ function GlobeScene({
   const spinRef = useRef<THREE.Group>(null);
   const draggingRef = useRef(false);
   const invalidate = useThree((state) => state.invalidate);
+  const gl = useThree((state) => state.gl);
+  const earthTextures = useEarthTextures(gl.capabilities.getMaxAnisotropy());
 
   // First-impression yaw (ticket 34): centred once, on mount only, on
   // the located crises (selected crisis preferred, ticket 32). Later
@@ -167,7 +175,7 @@ function GlobeScene({
     }
   }, []);
 
-  const graticule = useMemo(() => graticuleLayers(GLOBE_RADIUS), []);
+  const graticule = useMemo(() => graticuleLayers(GRATICULE_RADIUS), []);
   const majorGraticule = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
@@ -201,12 +209,28 @@ function GlobeScene({
   // on unmount; the renderer itself is disposed when <Canvas> unmounts.
   return (
     <>
-      {/* Three-point recipe: cool hemisphere base, warm key, cool fill,
-          pale rim. No flat ambient. */}
-      <hemisphereLight args={["#7dd3fc", "#0b1220", 0.65]} />
-      <directionalLight position={[-5, 7, 6]} color="#fff1dc" intensity={2.2} />
-      <directionalLight position={[6, 2, 5]} color="#9fb4c8" intensity={0.7} />
-      <directionalLight position={[3, 5, -8]} color="#a5f3fc" intensity={1.1} />
+      {/* Key light follows the same sun vector as the Earth shaders; a
+          cool fill keeps marker facets readable on the night side. */}
+      <hemisphereLight args={["#93c5fd", "#050b18", 0.35]} />
+      <directionalLight
+        position={[
+          GLOBE_SUN_DIRECTION.x * 8,
+          GLOBE_SUN_DIRECTION.y * 8,
+          GLOBE_SUN_DIRECTION.z * 8,
+        ]}
+        color="#fff4e2"
+        intensity={2.1}
+      />
+      <directionalLight
+        position={[4, -2, 5]}
+        color="#8fa8c4"
+        intensity={0.45}
+      />
+      <directionalLight
+        position={[-3, 4, -8]}
+        color="#60a5fa"
+        intensity={0.55}
+      />
       <GlobeControls
         tiltRef={tiltRef}
         spinRef={spinRef}
@@ -221,29 +245,34 @@ function GlobeScene({
       {!reducedMotion ? <Starfield /> : null}
       <group ref={tiltRef} rotation={[GLOBE_AXIS_TILT, 0, 0]}>
         <group ref={setSpinGroup}>
-          {/* Stylised sphere + latitude/longitude graticule: indicative
-            position only. The operational map owns geographic truth. */}
-          {/* Sphere swallows clicks so far-side markers cannot be activated
-            through the globe; markers only receive events when in front. */}
-          <mesh
+          {/* Physical Earth surface, cloud shell and graticule reference.
+              Positions are indicative only: the operational map owns
+              geographic truth for the crisis data. */}
+          {/* Earth sphere swallows clicks so far-side markers cannot be
+              activated through the globe; markers only receive events
+              when in front. */}
+          <EarthSurface
+            textures={earthTextures}
             onClick={(event) => {
               event.stopPropagation();
             }}
-          >
-            <sphereGeometry args={[GLOBE_RADIUS, 64, 48]} />
-            <meshStandardMaterial
-              color="#0e3a4d"
-              roughness={0.6}
-              metalness={0.25}
-              emissive="#062a38"
-              emissiveIntensity={0.3}
-            />
-          </mesh>
+          />
+          <EarthClouds textures={earthTextures} reducedMotion={reducedMotion} />
           <lineSegments geometry={majorGraticule} raycast={() => null}>
-            <lineBasicMaterial color="#7dd3fc" transparent opacity={0.42} />
+            <lineBasicMaterial
+              color="#eaf8ff"
+              transparent
+              opacity={0.35}
+              depthWrite={false}
+            />
           </lineSegments>
           <lineSegments geometry={minorGraticule} raycast={() => null}>
-            <lineBasicMaterial color="#7dd3fc" transparent opacity={0.16} />
+            <lineBasicMaterial
+              color="#eaf8ff"
+              transparent
+              opacity={0.14}
+              depthWrite={false}
+            />
           </lineSegments>
           <GlobeAtmosphere />
           {crises.map((crisis) => (

@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { ATMOSPHERE_SCALE, GLOBE_RADIUS } from "./globe-framing";
+import { GLOBE_SUN_DIRECTION } from "./EarthSurface";
 
 /**
- * View-dependent atmosphere: the rim brightens where the sphere turns
- * away from the camera (Fresnel), so the halo reads as light wrapping
- * the limb instead of a flat disc behind it. Additive, no depth write.
+ * View- and sun-dependent atmosphere. The rim brightens at the limb
+ * (Fresnel) and is strongest on the daylit side, so the halo reads as
+ * scattering around a lit planet rather than a flat neon outline.
  */
 const ATMOSPHERE_VERTEX = /* glsl */ `
   varying vec3 vNormal;
@@ -20,22 +21,30 @@ const ATMOSPHERE_VERTEX = /* glsl */ `
 `;
 
 const ATMOSPHERE_FRAGMENT = /* glsl */ `
-  uniform vec3 uColor;
+  uniform vec3 uSunDirection;
   uniform float uIntensity;
   varying vec3 vNormal;
   varying vec3 vViewDirection;
 
   void main() {
-    float facing = clamp(
-      abs(dot(normalize(vNormal), normalize(vViewDirection))),
+    vec3 normal = normalize(vNormal);
+    vec3 viewDirection = normalize(vViewDirection);
+    float facing = clamp(abs(dot(normal, viewDirection)), 0.0, 1.0);
+    float rim = pow(1.0 - facing, 3.5);
+
+    float sunFacing = clamp(
+      dot(normal, normalize(uSunDirection)) * 0.5 + 0.5,
       0.0,
       1.0
     );
-    float edge = 1.0 - facing;
-    // Two layers: a tight bright core at the limb plus a broad soft
-    // halo, so the glow reads as atmosphere rather than a hard ring.
-    float rim = pow(edge, 4.0) * 0.65 + pow(edge, 1.6) * 0.35;
-    float alpha = rim * uIntensity;
+    float lit = mix(0.16, 1.0, pow(sunFacing, 1.4));
+    vec3 color = mix(
+      vec3(0.10, 0.28, 0.65),
+      vec3(0.42, 0.72, 1.0),
+      sunFacing
+    );
+    float alpha = rim * lit * uIntensity;
+
     // Interleaved-gradient-noise dither: breaks 8-bit banding in the
     // low-alpha halo without changing its average brightness.
     float dither = fract(
@@ -43,26 +52,27 @@ const ATMOSPHERE_FRAGMENT = /* glsl */ `
     );
     alpha += (dither - 0.5) / 255.0;
     if (alpha < 0.004) discard;
-    gl_FragColor = vec4(uColor, alpha);
+    gl_FragColor = vec4(color, alpha);
+    #include <colorspace_fragment>
   }
 `;
 
 /**
  * Atmosphere shell: a slightly larger back-side sphere whose rim glow
- * comes from the Fresnel term above. Included in the camera fit radius
- * (`GLOBE_FIT_RADIUS`) so the glow never crops the framing.
+ * comes from the scattering term above. Included in the camera fit
+ * radius (`GLOBE_FIT_RADIUS`) so the glow never crops the framing.
  */
 export default function GlobeAtmosphere() {
   const uniforms = useMemo(
     () => ({
-      uColor: { value: new THREE.Color("#38bdf8") },
-      uIntensity: { value: 0.32 },
+      uSunDirection: { value: GLOBE_SUN_DIRECTION },
+      uIntensity: { value: 0.55 },
     }),
     []
   );
   return (
     <mesh scale={ATMOSPHERE_SCALE} raycast={() => null}>
-      <sphereGeometry args={[GLOBE_RADIUS, 48, 32]} />
+      <sphereGeometry args={[GLOBE_RADIUS, 64, 48]} />
       <shaderMaterial
         uniforms={uniforms}
         vertexShader={ATMOSPHERE_VERTEX}

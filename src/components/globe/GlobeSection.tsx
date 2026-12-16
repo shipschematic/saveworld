@@ -197,7 +197,7 @@ export default function GlobeSection({
           </div>
           <div
             role="group"
-            aria-label="Stylised 3D globe with crisis markers. Markers differ by shape, cue and size; every crisis is also available as a button in the list below. Globe positions are approximate and indicative only."
+            aria-label="Interactive 3D Earth globe with crisis markers. Markers differ by shape, cue and size; every crisis is also available as a button in the list below. Globe positions are approximate and indicative only."
             aria-describedby={`${legendId} ${instructionsId}`}
             tabIndex={0}
             onKeyDown={handleGlobeKeyDown}
@@ -228,10 +228,10 @@ export default function GlobeSection({
             </GlobeErrorBoundary>
           </div>
           <p id={legendId} className="mt-2 text-sm text-slate-700">
-            Graticule lines are latitude and longitude guides. Marker shape
-            shows crisis category, a ring, spike or flat ring shows status, and
-            marker size shows severity — the same encoding as the crisis list
-            below. Marker positions are approximate.
+            Graticule lines are latitude and longitude guides on the Earth.
+            Marker shape shows crisis category, a ring, spike or flat ring shows
+            status, and marker size shows severity — the same encoding as the
+            crisis list below. Marker positions are approximate.
           </p>
           <p id={instructionsId} className="mt-1 text-sm text-slate-700">
             Keyboard: focus the globe, then use the arrow keys to rotate it.

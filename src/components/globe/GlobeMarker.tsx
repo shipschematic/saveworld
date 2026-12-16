@@ -138,12 +138,12 @@ function GlobeMarker({
   const encoding = CATEGORY_MARKER_ENCODING[crisis.category];
   const statusCue = STATUS_MARKER_CUES[crisis.status];
   const size =
-    0.07 * severityMarkerScale(crisis.severity.level) * (isSelected ? 1.5 : 1);
+    0.09 * severityMarkerScale(crisis.severity.level) * (isSelected ? 1.5 : 1);
 
   const glowUniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(encoding.color) },
-      uIntensity: { value: isSelected ? 0.5 : 0.3 },
+      uIntensity: { value: isSelected ? 0.65 : 0.4 },
       uSize: { value: size * 2.4 },
     }),
     [encoding.color, isSelected, size]
@@ -190,10 +190,11 @@ function GlobeMarker({
         <meshStandardMaterial
           color={encoding.color}
           emissive={encoding.color}
-          emissiveIntensity={isSelected ? 0.9 : 0.45}
+          emissiveIntensity={isSelected ? 1.1 : 0.6}
           roughness={0.4}
           metalness={0.15}
           flatShading
+          toneMapped={false}
         />
       </mesh>
       {/* Additive billboard glow: keeps the category colour readable

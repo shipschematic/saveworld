@@ -10,13 +10,17 @@ budget change here, never a silent bump.
 
 | Chunk                          | Raw            | Gzip     | Budget (raw)   | Loading               |
 | ------------------------------ | -------------- | -------- | -------------- | --------------------- |
-| `index` (entry)                | 272.2 kB       | 86.3 kB  | 300 kB         | initial load          |
-| `domain` (seed + domain logic) | 132.2 kB       | 33.3 kB  | 150 kB         | initial load          |
-| `GlobeCanvas` (three.js)       | 921.8 kB       | 243.6 kB | 1020 kB        | lazy, `/explore` only |
-| `CrisisMap` (maplibre-gl)      | 1035.4 kB      | 275.8 kB | 1150 kB        | lazy, `/crises` only  |
-| `CrisisMap` CSS                | 69.8 kB        | —        | 100 kB default | lazy with map chunk   |
-| index CSS                      | 26.5 kB        | —        | 100 kB default | initial load          |
-| all route chunks               | ≤ 20.2 kB each | —        | 60 kB default  | lazy per route        |
+| `index` (entry)                | 273.8 kB       | 85.9 kB  | 300 kB         | initial load          |
+| `domain` (seed + domain logic) | 129.2 kB       | 32.3 kB  | 150 kB         | initial load          |
+| `GlobeCanvas` (three.js)       | 916.9 kB       | 241.0 kB | 1020 kB        | lazy, `/explore` only |
+| `CrisisMap` (maplibre-gl)      | 1015.2 kB      | 268.7 kB | 1150 kB        | lazy, `/crises` only  |
+| `CrisisMap` CSS                | 68.2 kB        | —        | 100 kB default | lazy with map chunk   |
+| index CSS                      | 43.5 kB        | 8.9 kB   | 100 kB default | initial load          |
+| all route chunks               | ≤ 18.1 kB each | —        | 60 kB default  | lazy per route        |
+
+Re-measured 2026-12-17 after the Earth globe rendering upgrade
+(`docs/earth-globe.md`); the `GlobeCanvas` row now includes the custom Earth,
+cloud and atmosphere shaders.
 
 Vite emits a >500 kB warning for the two lazy heavy chunks; that is
 expected and acceptable because neither is on the initial-load path.
