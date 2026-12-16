@@ -10,7 +10,14 @@ import {
 } from "../domain/index";
 import type { Crisis } from "../domain/index";
 import { EmptyState, LoadingState } from "../components/states/States";
-import { pageTitleClass } from "../components/primitives/typography";
+import { CautionNote } from "../components/primitives/Primitives";
+import {
+  eyebrowClass,
+  pageTitleClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+  sectionTitleClass,
+} from "../components/primitives/typography";
 import {
   crisesInBounds,
   getMappableCrises,
@@ -55,6 +62,43 @@ import {
 // initial bundle for visitors who only need the directory list.
 const CrisisMap = lazy(() => import("../components/map/CrisisMap"));
 
+interface ActiveFilterChip {
+  key: string;
+  label: string;
+  onRemove: () => void;
+}
+
+const checkboxClass =
+  "size-5 shrink-0 rounded border-line-strong accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const labelClass = "flex min-h-11 items-center gap-2 text-sm text-body-strong";
+
+function ActiveFilterChips({ filters }: { filters: ActiveFilterChip[] }) {
+  if (filters.length === 0) return null;
+  return (
+    <div
+      role="group"
+      aria-label="Active filters"
+      className="flex flex-wrap items-center gap-2"
+    >
+      <span className={eyebrowClass}>Active</span>
+      {filters.map((filter) => (
+        <button
+          key={filter.key}
+          type="button"
+          onClick={filter.onRemove}
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface-raised px-3 py-1.5 text-sm text-body-strong transition-colors hover:border-ink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <span className="sr-only">Remove filter: </span>
+          {filter.label}
+          <span aria-hidden="true" className="text-muted">
+            ×
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function CrisesPage({ now }: { now?: Date | string }) {
   const nowValue = useMemo(() => resolveReferenceInstant(now), [now]);
   const {
@@ -80,6 +124,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
     locations: true,
   });
   const [mapBounds, setMapBounds] = useState<MapBounds | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(true);
 
   const selectedCrisis = resolveSelectedCrisis(
     selectedState,
@@ -151,45 +196,97 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
     ? getAttributionFreshness(selectedCrisis.attribution, nowValue)
     : null;
 
+  const activeFilterChips: ActiveFilterChip[] = [
+    ...(searchQuery.trim().length > 0
+      ? [
+          {
+            key: "search",
+            label: `Search: ${searchQuery.trim()}`,
+            onRemove: () => setSearchQuery(""),
+          },
+        ]
+      : []),
+    ...crisisFilters.categories.map((category) => ({
+      key: `category-${category}`,
+      label: CATEGORY_LABELS[category],
+      onRemove: () => toggleCategory(category),
+    })),
+    ...crisisFilters.statuses.map((status) => ({
+      key: `status-${status}`,
+      label: STATUS_LABELS[status],
+      onRemove: () => toggleStatus(status),
+    })),
+    ...crisisFilters.regionIds.map((region) => ({
+      key: `region-${region}`,
+      label: REGION_LABELS[region],
+      onRemove: () => toggleRegion(region),
+    })),
+    ...(openOpportunitiesOnly
+      ? [
+          {
+            key: "open-opportunities",
+            label: "Open opportunities only",
+            onRemove: () => setOpenOpportunitiesOnly(false),
+          },
+        ]
+      : []),
+    ...(underAddressedOnly
+      ? [
+          {
+            key: "under-addressed",
+            label: "Under-addressed only",
+            onRemove: () => setUnderAddressedOnly(false),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 className={pageTitleClass}>Crises</h1>
-        <p className="mt-3 max-w-prose text-lg text-body">
+    <div className="space-y-10">
+      <header className="border-b border-line pb-8">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <div className="min-w-0">
+            <p className={eyebrowClass}>Crisis directory</p>
+            <h1 className={`${pageTitleClass} mt-3`}>Crises</h1>
+          </div>
+          <p aria-live="polite" className="data-num text-sm text-body-strong">
+            Showing {filteredCrises.length} of {sampleDataset.crises.length}{" "}
+            crises
+          </p>
+        </div>
+        <p className="mt-5 max-w-[64ch] text-lg leading-relaxed text-body">
           Explore crises on the operational map or through the searchable crisis
           directory below. Both surfaces share the same filters and selection;
           the directory works without the map, globe, or WebGL.
         </p>
         {sampleDataset.kind === "sample" ? (
-          <p
-            role="note"
-            className="mt-4 max-w-prose rounded-md border border-caution-border bg-caution-bg p-3 text-sm text-body-strong"
-          >
+          <CautionNote className="mt-5">
             {sampleDataset.label} Dataset captured{" "}
             {formatDate(sampleDataset.capturedAt)} — the capture date is
             provenance only, not the freshness reference. Freshness is assessed
             at the current reference instant.
-          </p>
+          </CautionNote>
         ) : null}
       </header>
 
-      <section aria-label="Operational map" className="space-y-3">
-        <h2 className="text-2xl font-bold text-ink">Operational map</h2>
-        <p className="max-w-prose text-base text-body">
+      <section
+        aria-label="Operational map"
+        className="rounded-card border border-line bg-surface-raised p-5 shadow-card sm:p-6"
+      >
+        <h2 className={sectionTitleClass}>Operational map</h2>
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-body">
           Zoom and pan the map, or activate a crisis marker for a preview. Text
           alternative: the crisis directory below lists the same crises with the
           same filters and needs no map at all.
         </p>
 
-        <fieldset className="rounded-md border border-line-strong bg-neutral-bg p-4">
-          <legend className="px-1 text-base font-semibold text-ink-soft">
-            Map layers
-          </legend>
+        <fieldset className="mt-4 rounded-md border border-line bg-surface-sunken p-4">
+          <legend className="eyebrow px-1">Map layers</legend>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <label className="flex min-h-11 items-center gap-2 text-base text-body-strong">
+            <label className={labelClass}>
               <input
                 type="checkbox"
-                className="h-5 w-5 rounded border-slate-400 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className={checkboxClass}
                 checked={activeLayers.locations}
                 onChange={(event) =>
                   setActiveLayers((prev) => ({
@@ -201,7 +298,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
               Crisis locations
             </label>
           </div>
-          <p aria-live="polite" className="mt-2 text-sm text-body">
+          <p aria-live="polite" className="mt-2 text-meta text-body">
             Active layers:{" "}
             {activeLayerNames.length > 0 ? activeLayerNames.join(", ") : "none"}
             {mapBounds !== null
@@ -210,31 +307,35 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
           </p>
         </fieldset>
 
-        <MapErrorBoundary>
-          <Suspense fallback={<LoadingState label="Loading operational map" />}>
-            <CrisisMap
-              crises={filteredCrises}
-              selectedCrisisId={selectedCrisis?.id ?? null}
-              activeLayers={activeLayers}
-              onSelectCrisis={handleSelectCrisis}
-              onBoundsChange={handleBoundsChange}
-              now={nowValue}
-            />
-          </Suspense>
-        </MapErrorBoundary>
+        <div className="mt-4">
+          <MapErrorBoundary>
+            <Suspense
+              fallback={<LoadingState label="Loading operational map" />}
+            >
+              <CrisisMap
+                crises={filteredCrises}
+                selectedCrisisId={selectedCrisis?.id ?? null}
+                activeLayers={activeLayers}
+                onSelectCrisis={handleSelectCrisis}
+                onBoundsChange={handleBoundsChange}
+                now={nowValue}
+              />
+            </Suspense>
+          </MapErrorBoundary>
+        </div>
       </section>
 
       {unresolvedSelection ? (
         <p
           role="status"
-          className="max-w-prose rounded-md border border-caution-border bg-caution-bg p-3 text-sm text-body-strong"
+          className="max-w-prose rounded-md border border-caution-border bg-caution-bg p-4 text-sm text-body-strong"
         >
           The selected crisis in this link (“{selectedState.crisisId}”) was not
           found in the current dataset.{" "}
           <button
             type="button"
             onClick={handleClearSelection}
-            className="font-semibold text-primary-deep underline decoration-2 underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="font-semibold text-primary-deep underline decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             Clear the selection
           </button>{" "}
@@ -246,16 +347,17 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
         <section
           aria-label="Selected crisis preview"
           aria-live="polite"
-          className="rounded-lg border border-primary bg-primary-soft p-5"
+          className="rounded-card border border-primary bg-primary-soft p-5 sm:p-6"
         >
-          <h2 className="text-2xl font-bold text-ink">{selectedCrisis.name}</h2>
-          <p className="mt-2 max-w-prose text-base text-body">
+          <p className={eyebrowClass}>Selected crisis</p>
+          <h2 className={`${sectionTitleClass} mt-2`}>{selectedCrisis.name}</h2>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-body">
             {selectedCrisis.description}
           </p>
-          <dl className="mt-3 space-y-1 text-sm text-body-strong">
+          <dl className="mt-4 grid gap-x-8 gap-y-3 text-sm text-body-strong sm:grid-cols-2">
             <div>
-              <dt className="inline font-semibold">Status: </dt>
-              <dd className="inline">
+              <dt className="eyebrow">Status</dt>
+              <dd className="mt-1">
                 {STATUS_LABELS[selectedCrisis.status]} ·{" "}
                 {CATEGORY_LABELS[selectedCrisis.category]} ·{" "}
                 {selectedCrisis.regionIds
@@ -264,8 +366,8 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
               </dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Freshness: </dt>
-              <dd className="inline">
+              <dt className="eyebrow">Freshness</dt>
+              <dd className="mt-1">
                 {freshnessText(
                   selectedFreshness,
                   selectedCrisis.attribution.reviewedAt
@@ -273,20 +375,20 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
               </dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Sources: </dt>
-              <dd className="inline">
+              <dt className="eyebrow">Sources</dt>
+              <dd className="mt-1">
                 {sourceNamesFor(selectedCrisis).join(", ")}
               </dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Confidence: </dt>
-              <dd className="inline">
+              <dt className="eyebrow">Confidence</dt>
+              <dd className="mt-1">
                 {capitalize(selectedCrisis.attribution.confidence)} confidence
               </dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Affected people: </dt>
-              <dd className="inline">
+              <dt className="eyebrow">Affected people</dt>
+              <dd className="mt-1">
                 {affectedPeopleText(selectedCrisis).replace(
                   "Affected people: ",
                   ""
@@ -294,27 +396,27 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
               </dd>
             </div>
             <div>
-              <dt className="inline font-semibold">Record updated: </dt>
-              <dd className="inline">{formatDate(selectedCrisis.updatedAt)}</dd>
+              <dt className="eyebrow">Record updated</dt>
+              <dd className="mt-1">{formatDate(selectedCrisis.updatedAt)}</dd>
             </div>
           </dl>
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-3">
             <Link
               to={crisisProfileHref(selectedCrisis.slug, currentSearchParams)}
-              className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-deep focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className={primaryButtonClass}
             >
               View crisis profile
             </Link>
             <Link
               to={crisisDiscoveryHref("/explore", currentSearchParams)}
-              className="inline-flex min-h-11 items-center rounded-md bg-surface px-4 py-2 font-semibold text-primary-deep ring-1 ring-primary hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className={secondaryButtonClass}
             >
               Explore on the globe
             </Link>
             <button
               type="button"
               onClick={handleClearSelection}
-              className="inline-flex min-h-11 items-center rounded-md bg-surface px-4 py-2 font-semibold text-primary-deep ring-1 ring-primary hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className={secondaryButtonClass}
             >
               Clear selection
             </button>
@@ -322,66 +424,93 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
         </section>
       ) : null}
 
-      <section aria-label="Crisis directory" className="space-y-4">
-        <h2 className="text-2xl font-bold text-ink">Crisis directory</h2>
-        <p className="max-w-prose text-base text-body">
-          Text alternative to the map: every crisis available on the map is
-          listed here with its status, sources, and freshness. Search and filter
-          without using geographic visualisation.
-        </p>
+      <section aria-label="Crisis directory" className="space-y-5">
+        <div className="border-b border-line pb-4">
+          <h2 className={sectionTitleClass}>Crisis directory</h2>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-body">
+            Text alternative to the map: every crisis available on the map is
+            listed here with its status, sources, and freshness. Search and
+            filter without using geographic visualisation.
+          </p>
+        </div>
 
-        <CrisisFilters
-          searchQuery={searchQuery}
-          onSearchQueryChange={setSearchQuery}
-          crisisFilters={crisisFilters}
-          onToggleCategory={toggleCategory}
-          onToggleStatus={toggleStatus}
-          onToggleRegion={toggleRegion}
-          openOpportunitiesOnly={openOpportunitiesOnly}
-          onOpenOpportunitiesOnlyChange={setOpenOpportunitiesOnly}
-          underAddressedOnly={underAddressedOnly}
-          onUnderAddressedOnlyChange={setUnderAddressedOnly}
-          onClear={clearFilters}
-        />
+        <ActiveFilterChips filters={activeFilterChips} />
 
-        <p aria-live="polite" className="text-base text-body-strong">
-          Showing {filteredCrises.length} of {sampleDataset.crises.length}{" "}
-          crises
-        </p>
+        <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <aside aria-label="Crisis filters" className="lg:sticky lg:top-24">
+            <div className="rounded-card border border-line bg-surface-raised">
+              <button
+                type="button"
+                aria-expanded={filtersOpen}
+                aria-controls="crisis-filter-controls"
+                onClick={() => setFiltersOpen((open) => !open)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 border-b border-line px-4 text-left lg:hidden"
+              >
+                <span className={eyebrowClass}>Filters</span>
+                <span className="text-sm text-body-strong">
+                  {filtersOpen ? "Hide" : "Show"}
+                </span>
+              </button>
+              <div
+                id="crisis-filter-controls"
+                className={filtersOpen ? "block" : "hidden lg:block"}
+              >
+                <div className="p-4 sm:p-5">
+                  <CrisisFilters
+                    searchQuery={searchQuery}
+                    onSearchQueryChange={setSearchQuery}
+                    crisisFilters={crisisFilters}
+                    onToggleCategory={toggleCategory}
+                    onToggleStatus={toggleStatus}
+                    onToggleRegion={toggleRegion}
+                    openOpportunitiesOnly={openOpportunitiesOnly}
+                    onOpenOpportunitiesOnlyChange={setOpenOpportunitiesOnly}
+                    underAddressedOnly={underAddressedOnly}
+                    onUnderAddressedOnlyChange={setUnderAddressedOnly}
+                    onClear={clearFilters}
+                  />
+                </div>
+              </div>
+            </div>
+          </aside>
 
-        {filteredCrises.length === 0 ? (
-          <EmptyState
-            title="No crises match the current filters"
-            description="Try clearing or loosening the filters. An empty result here does not mean no humanitarian need exists — it only means no listed crisis matches these filters."
-          >
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-4 inline-flex min-h-11 items-center rounded-md bg-primary px-5 py-2 font-semibold text-on-primary hover:bg-primary-deep focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              Clear filters
-            </button>
-          </EmptyState>
-        ) : (
-          <ul className="grid gap-4 lg:grid-cols-2">
-            {filteredCrises.map((crisis) => (
-              <li key={crisis.id}>
-                <CrisisCard
-                  crisis={crisis}
-                  sourceNames={sourceNamesFor(crisis)}
-                  now={nowValue}
-                  discoveryParams={currentSearchParams}
-                  selected={selectedCrisis?.id === crisis.id}
-                  hasOpenOpportunity={crisisHasOpenOpportunity(
-                    crisis.id,
-                    sampleDataset.opportunities
-                  )}
-                  onToggleSelected={handleToggleSelectedFromList}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+          <div>
+            {filteredCrises.length === 0 ? (
+              <EmptyState
+                title="No crises match the current filters"
+                description="Try clearing or loosening the filters. An empty result here does not mean no humanitarian need exists — it only means no listed crisis matches these filters."
+                actions={
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className={primaryButtonClass}
+                  >
+                    Clear filters
+                  </button>
+                }
+              />
+            ) : (
+              <ul className="grid gap-4 xl:grid-cols-2">
+                {filteredCrises.map((crisis) => (
+                  <li key={crisis.id}>
+                    <CrisisCard
+                      crisis={crisis}
+                      sourceNames={sourceNamesFor(crisis)}
+                      now={nowValue}
+                      discoveryParams={currentSearchParams}
+                      selected={selectedCrisis?.id === crisis.id}
+                      hasOpenOpportunity={crisisHasOpenOpportunity(
+                        crisis.id,
+                        sampleDataset.opportunities
+                      )}
+                      onToggleSelected={handleToggleSelectedFromList}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       </section>
     </div>
   );
