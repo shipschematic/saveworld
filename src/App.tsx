@@ -16,7 +16,7 @@ const OrganizationProfilePage = lazy(
 );
 const NeedsPage = lazy(() => import("./pages/NeedsPage"));
 const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
-const DonatePage = lazy(() => import("./pages/DonatePage"));
+const DonatePage = lazy(() => import("./pages/donate/DonatePage"));
 const ImpactPage = lazy(() => import("./pages/ImpactPage"));
 const StoriesPage = lazy(() => import("./pages/StoriesPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
