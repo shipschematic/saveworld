@@ -176,15 +176,23 @@ export default function OrganizationProfilePage({
           Organization not found
         </h1>
         <p className="mt-4 max-w-prose text-lg text-slate-700">
-          No published organization with this address was found in this dataset.
-          It may not exist, may not be published, or the link may be incorrect.
+          No published organization matches “{slug ?? ""}”. It may not exist,
+          may not be published, or the link may be incorrect.
         </p>
-        <Link
-          to="/organizations"
-          className="mt-6 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900"
-        >
-          Back to organization directory
-        </Link>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            to="/organizations"
+            className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          >
+            Back to organization directory
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-5 py-2 font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          >
+            Return to home
+          </Link>
+        </div>
       </div>
     );
   }

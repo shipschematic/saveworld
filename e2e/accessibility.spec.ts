@@ -92,14 +92,21 @@ for (const route of ROUTES) {
 test("document titles name detail pages and the not-found page", async ({
   page,
 }) => {
+  // Ticket 38: titles use the entity's real name (acronyms intact),
+  // not a humanized slug. Literal expectations are independent of the
+  // title-mapping implementation.
   await page.goto("/crises/sudan-conflict");
-  await expect(page).toHaveTitle(/Sudan Conflict/);
+  await expect(page).toHaveTitle(
+    "Sudan conflict (sample record) | SAVE THE WORLD"
+  );
   await page.goto("/organizations/world-food-programme");
   await expect(page).toHaveTitle(/World Food Programme/);
   await page.goto("/stories/ukraine-shelter-support-sample");
-  await expect(page).toHaveTitle(/Ukraine Shelter/);
+  await expect(page).toHaveTitle(
+    "Shelter support in Ukraine: what agencies report (sample summary) | SAVE THE WORLD"
+  );
   await page.goto("/opportunities/wfp-logistics-remote-sample");
-  await expect(page).toHaveTitle(/Wfp Logistics/);
+  await expect(page).toHaveTitle(/verify at WFP/);
   await page.goto("/this-route-does-not-exist");
   await expect(page).toHaveTitle(/^Page not found \| SAVE THE WORLD$/);
 });

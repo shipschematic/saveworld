@@ -5,7 +5,14 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from "react-router-dom";
+import { DETAIL_NOT_FOUND_TITLES, DETAIL_TITLE_NAMES } from "./detail-titles";
 
 const primaryLinks = [
   { to: "/", label: "Home", end: true },
@@ -50,28 +57,28 @@ const titles: Record<string, string> = {
   "/search": "Search | SAVE THE WORLD",
 };
 
-const detailTitlePrefixes = [
-  "/crises/",
-  "/organizations/",
-  "/stories/",
-  "/opportunities/",
-] as const;
-
-function humanizeSlug(slug: string): string {
-  return slug
-    .split("-")
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
-
+// Ticket 38: detail titles are resolved centrally here. A found
+// entity is titled with its real name from DETAIL_TITLE_NAMES
+// (acronyms intact, e.g. UNHCR, WFP); a slug with no matching record
+// is titled as not found, never as if it were found. The map is
+// drift-guarded against the dataset by detail-titles.test.ts.
 function titleForPathname(pathname: string): string {
   const exact = titles[pathname];
   if (exact !== undefined) return exact;
-  for (const prefix of detailTitlePrefixes) {
-    if (pathname.startsWith(prefix) && pathname.length > prefix.length) {
-      const name = humanizeSlug(pathname.slice(prefix.length));
-      if (name.length > 0) return `${name} | SAVE THE WORLD`;
+  const normalized = pathname.replace(/\/+$/, "");
+  for (const prefix of Object.keys(DETAIL_NOT_FOUND_TITLES)) {
+    if (normalized.startsWith(prefix)) {
+      const rawSlug = normalized.slice(prefix.length);
+      let slug = rawSlug;
+      try {
+        slug = decodeURIComponent(rawSlug);
+      } catch {
+        slug = rawSlug;
+      }
+      const name =
+        slug.length > 0 ? DETAIL_TITLE_NAMES[prefix]?.[slug] : undefined;
+      const label = name ?? DETAIL_NOT_FOUND_TITLES[prefix];
+      return `${label} | SAVE THE WORLD`;
     }
   }
   return "Page not found | SAVE THE WORLD";
@@ -94,18 +101,113 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState("");
   const location = useLocation();
   const navigate = useNavigate();
-  const firstRender = useRef(true);
+  const navigationType = useNavigationType();
+  const headerRef = useRef<HTMLElement>(null);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+  // Ticket 38: reading position per history entry, keyed by location
+  // key. Saved when leaving an entry; restored on Back/Forward (POP).
+  const previousLocationRef = useRef<{ key: string; pathname: string } | null>(
+    null
+  );
+  const scrollPositionsRef = useRef(new Map<string, number>());
+
+  // Record the live reading position under the current entry as the
+  // user scrolls. Reading it only at navigation time is too late: the
+  // incoming route's Suspense fallback commits first, shrinks the
+  // page, and the browser clamps scrollY before effects run.
+  useEffect(() => {
+    let frame: number | null = null;
+    function onScroll() {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        const current = previousLocationRef.current;
+        if (current !== null) {
+          scrollPositionsRef.current.set(current.key, window.scrollY);
+        }
+      });
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  // Ticket 38: Escape closes the mobile menu and returns focus to its
+  // toggle; an outside pointer interaction closes it without stealing
+  // focus from wherever the interaction landed.
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuToggleRef.current?.focus();
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && headerRef.current?.contains(target)) {
+        return;
+      }
+      setMenuOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
-    setMenuOpen(false);
     document.title = titleForPathname(location.pathname);
-    if (firstRender.current) {
-      firstRender.current = false;
+    const previous = previousLocationRef.current;
+    if (previous === null) {
+      // Direct load / refresh: leave scroll and focus where the
+      // browser put them.
+      previousLocationRef.current = {
+        key: location.key,
+        pathname: location.pathname,
+      };
       return;
     }
+    if (previous.key === location.key) return;
+    if (previous.pathname !== location.pathname) {
+      setMenuOpen(false);
+    }
+    if (!scrollPositionsRef.current.has(previous.key)) {
+      scrollPositionsRef.current.set(previous.key, window.scrollY);
+    }
+    previousLocationRef.current = {
+      key: location.key,
+      pathname: location.pathname,
+    };
+
+    if (navigationType === "POP") {
+      // Back/Forward: restore the reading position of this entry and
+      // leave focus where the browser restored it. Re-apply on the
+      // next frame in case a lazy route was still rendering its
+      // fallback (too short to scroll to) at effect time.
+      const restoreTop = scrollPositionsRef.current.get(location.key);
+      if (restoreTop !== undefined) {
+        window.scrollTo({ top: restoreTop });
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: restoreTop });
+        });
+      }
+      return;
+    }
+
+    if (location.pathname === previous.pathname) {
+      // Same-page state navigation (search/filter URL sync): keep the
+      // reading position and focus exactly where they are.
+      return;
+    }
+
+    // New navigation: land deliberately at the top, focused on main.
     document.getElementById("main-content")?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
-  }, [location.pathname]);
+  }, [location.pathname, location.key, navigationType]);
 
   // Ticket 30: the header box mirrors the URL query on /search, so a
   // direct load, refresh, Back and Forward all restore it. Typing an
@@ -131,7 +233,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         Skip to main content
       </a>
 
-      <header className="bg-teal-950 text-white">
+      <header ref={headerRef} className="bg-teal-950 text-white">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-6 lg:px-8">
           <Link
             to="/"
@@ -179,6 +281,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </form>
 
           <button
+            ref={menuToggleRef}
             type="button"
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
