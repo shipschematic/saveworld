@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { assessOpportunityAccess } from "../../components/opportunities/opportunity-access";
+import { hasSpecificDestination } from "../../components/external-destination";
 import {
   assessOpportunityGap,
   crisisDiscoveryHref,
@@ -603,10 +604,24 @@ export default function CrisisProfilePage({
                   dataset.trustAssessments,
                   appeal,
                   eligibilityDate
+                ) &&
+                hasSpecificDestination(
+                  appeal.officialDestinationUrl,
+                  organization.officialWebsiteUrl
                 );
               const reasons: string[] = [];
               if (appeal.status !== "active")
                 reasons.push(`appeal status is ${appeal.status}`);
+              if (
+                organization !== undefined &&
+                !hasSpecificDestination(
+                  appeal.officialDestinationUrl,
+                  organization.officialWebsiteUrl
+                )
+              )
+                reasons.push(
+                  "recorded destination is the organization's generic homepage, not a specific verified donation destination"
+                );
               if (appeal.destinationVerificationStatus !== "verified")
                 reasons.push("destination is not verified");
               if (appeal.destinationLastCheckedAt === null)
@@ -758,20 +773,21 @@ export default function CrisisProfilePage({
                       ? formatDate(opportunity.lastCheckedAt)
                       : "Unknown"}
                   </p>
-                  {access.actionable &&
-                  opportunity.applicationUrl &&
-                  organization ? (
-                    <p className="mt-3">
-                      <a
-                        href={opportunity.applicationUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-5 py-2 font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-                      >
-                        View opportunity through {organization.name} (external)
-                      </a>
-                    </p>
-                  ) : access.reasons.length > 0 ? (
+                  <p className="mt-3">
+                    <Link
+                      to={`/opportunities/${opportunity.slug}`}
+                      className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-5 py-2 font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    >
+                      View opportunity details for {opportunity.title} through{" "}
+                      {organization?.name ?? opportunity.organizationId}
+                    </Link>
+                    <span className="mt-2 block text-sm text-slate-600">
+                      The opportunity detail page shows eligibility, time
+                      commitment and safety requirements before any external
+                      application step.
+                    </span>
+                  </p>
+                  {access.reasons.length > 0 ? (
                     <p className="mt-3 text-sm text-slate-700">
                       Applications are not currently open through this listing:{" "}
                       {access.reasons.join(" ")}

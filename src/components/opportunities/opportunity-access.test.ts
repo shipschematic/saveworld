@@ -14,6 +14,16 @@ const exampleOrg = sampleDataset.organizations.find(
   (o) => o.id === "org-example-collective"
 )!;
 const seedOpp = sampleDataset.opportunities[0];
+/**
+ * Test-only listing with a specific (non-homepage) application
+ * destination and a recorded closing date, so the actionable branch
+ * can be exercised without inventing seed destinations (ticket 24).
+ */
+const eligibleOpp: Opportunity = {
+  ...seedOpp,
+  applicationUrl: "https://www.wfp.org/careers",
+  closingAt: "2026-09-30T00:00:00.000Z",
+};
 
 function assess(
   opp: Opportunity,
@@ -30,11 +40,35 @@ function assess(
 
 describe("opportunity access gating", () => {
   it("open opportunity from a trusted organization is actionable", () => {
-    const access = assess(seedOpp, wfp);
+    const access = assess(eligibleOpp, wfp);
     expect(access.actionable).toBe(true);
     expect(access.reasons).toEqual([]);
     expect(access.trustClassification).toBe("VERIFIED");
     expect(access.trustExpired).toBe(false);
+  });
+
+  it("seed opportunity with homepage destination and no closing date is not actionable", () => {
+    const access = assess(seedOpp, wfp);
+    expect(access.actionable).toBe(false);
+    expect(access.reasons.join(" ")).toMatch(/generic homepage/i);
+    expect(access.reasons.join(" ")).toMatch(/closing date/i);
+  });
+
+  it("homepage-only application destination is withheld even with a closing date", () => {
+    const access = assess(
+      { ...eligibleOpp, applicationUrl: "https://www.wfp.org/" },
+      wfp
+    );
+    expect(access.actionable).toBe(false);
+    expect(access.reasons.join(" ")).toMatch(/generic homepage/i);
+  });
+
+  it("absent closing date cannot support a currently-open listing", () => {
+    const access = assess({ ...eligibleOpp, closingAt: null }, wfp);
+    expect(access.actionable).toBe(false);
+    expect(access.reasons.join(" ")).toMatch(
+      /cannot be shown as currently open/i
+    );
   });
 
   it("closed and withdrawn opportunities are not actionable", () => {

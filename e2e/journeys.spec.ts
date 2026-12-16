@@ -52,6 +52,40 @@ test("DISCOVER → UNDERSTAND: globe list selection opens crisis profile with fr
   await expect(page.getByText(/Sample data/i).first()).toBeVisible();
 });
 
+test("ACT: crisis-profile opportunity call lands on the opportunity detail page, never straight external (ticket 24)", async ({
+  page,
+}) => {
+  await page.goto("/crises/sudan-conflict");
+  const opps = page.getByRole("region", {
+    name: /opportunities to help/i,
+  });
+  await expect(opps).toBeVisible();
+  // No direct external application link is offered from the crisis profile.
+  await expect(
+    opps.getByRole("link", { name: /view opportunity through/i })
+  ).toHaveCount(0);
+  await opps
+    .getByRole("link", { name: /view opportunity details/i })
+    .first()
+    .click();
+  // The detail page carries eligibility/safety context before any
+  // external step.
+  await expect(page).toHaveURL(/\/opportunities\/wfp-logistics-remote-sample$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Logistics/i })
+  ).toBeVisible();
+  const apply = page.getByRole("link", { name: /Apply through/i });
+  if ((await apply.count()) > 0) {
+    await expect(apply).toHaveAttribute("target", "_blank");
+    await expect(apply).toHaveAttribute("rel", /noopener/);
+    await expect(apply).toHaveAttribute("rel", /noreferrer/);
+  } else {
+    await expect(
+      page.getByText(/Applications are not currently open/i)
+    ).toBeVisible();
+  }
+});
+
 test("MATCH: organization trust and crisis relevance are separate axes", async ({
   page,
 }) => {

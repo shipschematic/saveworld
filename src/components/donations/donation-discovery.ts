@@ -15,6 +15,7 @@ import type {
   TrustAssessment,
   TrustClassification,
 } from "../../domain";
+import { hasSpecificDestination } from "../external-destination";
 
 /**
  * Donation discovery resolution (ticket 08, spec §§4.4F/4.10).
@@ -24,6 +25,10 @@ import type {
  * destination cannot be verified (or whose operating organization's
  * trust assessment is UNVERIFIED or expired) is withdrawn from this
  * listing entirely rather than presented as a donation destination.
+ * A destination that is only the organization's generic homepage is
+ * likewise never presented as a specific donation destination
+ * (ticket 24): the call appears only for a specific, official,
+ * currently-checked destination.
  * Trust classification stays its own axis, separate from crisis
  * relevance; no ranking is derived from either.
  */
@@ -77,6 +82,14 @@ export function getEligibleDonationAppealEntries(
         dataset.trustAssessments,
         appeal,
         referenceInstant
+      )
+    ) {
+      continue;
+    }
+    if (
+      !hasSpecificDestination(
+        appeal.officialDestinationUrl,
+        organization.officialWebsiteUrl
       )
     ) {
       continue;

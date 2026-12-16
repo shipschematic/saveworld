@@ -155,12 +155,20 @@ describe("crisis profile page", () => {
   });
 
   it("only eligible appeals get a donation CTA to the official destination; UNVERIFIED paused appeal never does", () => {
-    renderProfile("/crises/sudan-conflict");
+    const specificDataset: DomainDataset = {
+      ...sampleDataset,
+      donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
+        appeal.id === "appeal-wfp-sudan"
+          ? { ...appeal, officialDestinationUrl: "https://www.wfp.org/donate" }
+          : appeal
+      ),
+    };
+    renderProfile("/crises/sudan-conflict", specificDataset);
     const appeals = section(/donation appeals/i);
     const cta = within(appeals).getByRole("link", {
       name: /donate through world food programme/i,
     });
-    expect(cta).toHaveAttribute("href", "https://www.wfp.org/");
+    expect(cta).toHaveAttribute("href", "https://www.wfp.org/donate");
     expect(cta).toHaveAttribute("target", "_blank");
     expect(
       within(appeals).getAllByText(/last checked 12 june 2026/i).length
@@ -192,6 +200,22 @@ describe("crisis profile page", () => {
     // Funding states distinguished, unknown shown honestly.
     expect(
       within(appeals).getAllByText(/funds requested:\s*unknown/i).length
+    ).toBeGreaterThan(0);
+  });
+
+  it("withholds donation CTA when the recorded destination is only the organization homepage (ticket 24)", () => {
+    renderProfile("/crises/sudan-conflict");
+    const appeals = section(/donation appeals/i);
+    expect(
+      within(appeals).queryByRole("link", { name: /donate through/i })
+    ).not.toBeInTheDocument();
+    expect(
+      within(appeals).getAllByText(/generic homepage/i).length
+    ).toBeGreaterThan(0);
+    expect(
+      within(appeals).getAllByText(
+        /not presented as a trusted donation destination/i
+      ).length
     ).toBeGreaterThan(0);
   });
 
@@ -279,13 +303,22 @@ describe("crisis profile page", () => {
     ).toBeGreaterThan(0);
     const opps = section(/opportunities to help/i);
     expect(
-      within(opps).getByText(/logistics support roles/i)
-    ).toBeInTheDocument();
+      within(opps).getAllByText(/logistics support roles/i).length
+    ).toBeGreaterThan(0);
+    // Ticket 24: the crisis-profile call goes to the opportunity detail
+    // page (internal link), never straight to the external application.
+    const detailLink = within(opps).getByRole("link", {
+      name: /view opportunity details for/i,
+    });
+    expect(detailLink).toHaveAttribute(
+      "href",
+      "/opportunities/wfp-logistics-remote-sample"
+    );
     expect(
-      within(opps).getByRole("link", {
+      within(opps).queryByRole("link", {
         name: /view opportunity through world food programme/i,
       })
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
   });
 
   it("registers the lazy /crises/:slug route in the real app shell", async () => {

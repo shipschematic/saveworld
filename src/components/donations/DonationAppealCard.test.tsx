@@ -8,6 +8,19 @@ import { getEligibleDonationAppealEntries } from "./donation-discovery";
 
 const NOW = new Date("2026-06-15T12:00:00.000Z");
 
+// Test-only specific destinations: seed appeals record the organizations'
+// generic homepages, which ticket #24 withholds as donation destinations.
+const specificDataset: DomainDataset = {
+  ...sampleDataset,
+  donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
+    appeal.id === "appeal-wfp-sudan"
+      ? { ...appeal, officialDestinationUrl: "https://www.wfp.org/donate" }
+      : appeal.id === "appeal-unhcr-ukraine"
+        ? { ...appeal, officialDestinationUrl: "https://www.unhcr.org/donate" }
+        : appeal
+  ),
+};
+
 function entryFor(dataset: DomainDataset, appealId: string) {
   const entry = getEligibleDonationAppealEntries(dataset, NOW).find(
     (e) => e.appeal.id === appealId
@@ -23,7 +36,7 @@ function entryFor(dataset: DomainDataset, appealId: string) {
 
 describe("DonationAppealCard", () => {
   it("shows title, purpose, appeal type, operating organization and crisis links, and a separate trust badge", () => {
-    entryFor(sampleDataset, "appeal-wfp-sudan");
+    entryFor(specificDataset, "appeal-wfp-sudan");
     expect(
       screen.getByRole("heading", {
         name: /WFP emergency appeal for Sudan/i,
@@ -44,11 +57,11 @@ describe("DonationAppealCard", () => {
   });
 
   it("renders the official external destination with verification status, last-checked date, and the no-payment disclosure", () => {
-    const { container } = entryFor(sampleDataset, "appeal-wfp-sudan");
+    const { container } = entryFor(specificDataset, "appeal-wfp-sudan");
     const cta = screen.getByRole("link", {
       name: /Donate through World Food Programme/i,
     });
-    expect(cta).toHaveAttribute("href", "https://www.wfp.org/");
+    expect(cta).toHaveAttribute("href", "https://www.wfp.org/donate");
     expect(cta).toHaveAttribute("target", "_blank");
     expect(cta.getAttribute("rel")).toContain("noopener");
     expect(cta.getAttribute("rel")).toContain("noreferrer");
@@ -70,7 +83,7 @@ describe("DonationAppealCard", () => {
   });
 
   it("links to the organization's own reporting (external)", () => {
-    entryFor(sampleDataset, "appeal-wfp-sudan");
+    entryFor(specificDataset, "appeal-wfp-sudan");
     const reporting = screen.getByRole("link", {
       name: /Organization reporting/i,
     });
@@ -80,7 +93,7 @@ describe("DonationAppealCard", () => {
   });
 
   it("shows attribution source and freshness", () => {
-    entryFor(sampleDataset, "appeal-wfp-sudan");
+    entryFor(specificDataset, "appeal-wfp-sudan");
     expect(screen.getByText(/Freshness:/)).toBeInTheDocument();
     expect(screen.getAllByText(/World Food Programme/i).length).toBeGreaterThan(
       0
@@ -88,7 +101,7 @@ describe("DonationAppealCard", () => {
   });
 
   it("renders unknown funds as not published/unknown, never 0, each on its own labelled line", () => {
-    const { container } = entryFor(sampleDataset, "appeal-wfp-sudan");
+    const { container } = entryFor(specificDataset, "appeal-wfp-sudan");
     for (const label of [
       /Funds requested:/,
       /Funds pledged:/,
@@ -105,8 +118,8 @@ describe("DonationAppealCard", () => {
 
   it("distinguishes requested, pledged, received, and assistance delivered when reported", () => {
     const dataset: DomainDataset = {
-      ...sampleDataset,
-      donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
+      ...specificDataset,
+      donationAppeals: specificDataset.donationAppeals.map((appeal) =>
         appeal.id === "appeal-wfp-sudan"
           ? {
               ...appeal,
@@ -154,5 +167,31 @@ describe("DonationAppealCard", () => {
     expect(lines).toMatch(
       /Assistance delivered:.*Food parcels delivered.*5,000 parcels/s
     );
+  });
+
+  it("withholds the donation CTA when the destination is only the organization homepage (ticket 24)", () => {
+    const base = getEligibleDonationAppealEntries(specificDataset, NOW).find(
+      (e) => e.appeal.id === "appeal-wfp-sudan"
+    );
+    if (!base) throw new Error("expected eligible entry");
+    const entry = {
+      ...base,
+      appeal: {
+        ...base.appeal,
+        officialDestinationUrl: "https://www.wfp.org/",
+      },
+    };
+    const sourcesById = new Map(specificDataset.sources.map((s) => [s.id, s]));
+    render(
+      <MemoryRouter>
+        <DonationAppealCard entry={entry} sourcesById={sourcesById} now={NOW} />
+      </MemoryRouter>
+    );
+    expect(
+      screen.queryByRole("link", { name: /Donate through/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Donation destination withheld/i)
+    ).toBeInTheDocument();
   });
 });

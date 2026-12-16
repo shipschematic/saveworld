@@ -8,8 +8,26 @@ import DonatePage from "./DonatePage";
 
 const NOW = new Date("2026-06-15T12:00:00.000Z");
 
+/** Test-only dataset with specific (non-homepage) verified destinations. */
+const specificDataset: DomainDataset = {
+  ...sampleDataset,
+  donationAppeals: sampleDataset.donationAppeals.map((appeal) => {
+    if (appeal.id === "appeal-wfp-sudan")
+      return {
+        ...appeal,
+        officialDestinationUrl: "https://www.wfp.org/donate",
+      };
+    if (appeal.id === "appeal-unhcr-ukraine")
+      return {
+        ...appeal,
+        officialDestinationUrl: "https://www.unhcr.org/donate",
+      };
+    return appeal;
+  }),
+};
+
 function renderPage(
-  dataset: DomainDataset = sampleDataset,
+  dataset: DomainDataset = specificDataset,
   now: Date = NOW,
   route = "/donate"
 ) {
@@ -53,8 +71,19 @@ describe("donation discovery page", () => {
     expect(appealHeadings().join(" | ")).toContain("UNHCR Ukraine appeal");
     expect(externalDonateLinks()).toHaveLength(2);
     expect(externalDonateLinks().map((a) => a.getAttribute("href"))).toEqual(
-      expect.arrayContaining(["https://www.wfp.org/", "https://www.unhcr.org/"])
+      expect.arrayContaining([
+        "https://www.wfp.org/donate",
+        "https://www.unhcr.org/donate",
+      ])
     );
+    expect(
+      externalDonateLinks().every(
+        (a) =>
+          a.getAttribute("rel") === "noopener noreferrer" &&
+          a.getAttribute("target") === "_blank"
+      )
+    ).toBe(true);
+    expect(screen.getAllByText(/Destination last checked:/i).length).toBe(2);
     // The paused, unverified fictional appeal is never presented here:
     // no title, no destination link.
     expect(
@@ -140,8 +169,8 @@ describe("donation discovery page", () => {
 
   it("never lists an active appeal from an UNVERIFIED organization, even with a verified destination", () => {
     const dataset: DomainDataset = {
-      ...sampleDataset,
-      donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
+      ...specificDataset,
+      donationAppeals: specificDataset.donationAppeals.map((appeal) =>
         appeal.id === "appeal-example-collective"
           ? {
               ...appeal,
@@ -175,7 +204,7 @@ describe("donation discovery page", () => {
 describe("donation discovery shareable state (ticket 33)", () => {
   it("deep link restores search text and appeal-type facet", () => {
     renderPage(
-      sampleDataset,
+      specificDataset,
       NOW,
       "/donate?q=ukraine&appeal=emergency-response"
     );
@@ -188,7 +217,7 @@ describe("donation discovery shareable state (ticket 33)", () => {
 
   it("present-but-empty appeal param is an explicit empty selection with panel clear", async () => {
     const user = userEvent.setup();
-    renderPage(sampleDataset, NOW, "/donate?appeal=");
+    renderPage(specificDataset, NOW, "/donate?appeal=");
     expect(appealHeadings()).toHaveLength(0);
     expect(screen.getByText(/No donation appeals match/i)).toBeInTheDocument();
     await user.click(
@@ -198,7 +227,7 @@ describe("donation discovery shareable state (ticket 33)", () => {
   });
 
   it("ignores invalid trust values on parse", () => {
-    renderPage(sampleDataset, NOW, "/donate?trust=BOGUS,VERIFIED");
+    renderPage(specificDataset, NOW, "/donate?trust=BOGUS,VERIFIED");
     expect(screen.getByRole("checkbox", { name: /^VERIFIED$/ })).toBeChecked();
     expect(
       screen.getByRole("checkbox", {
@@ -212,12 +241,24 @@ describe("donation discovery shareable state (ticket 33)", () => {
 describe("donation discovery shareable state — unknown crisis id (ticket 33)", () => {
   it("unknown crisis id in URL yields honest zero-match state with panel clear", async () => {
     const user = userEvent.setup();
-    renderPage(sampleDataset, NOW, "/donate?crisis=no-such-crisis");
+    renderPage(specificDataset, NOW, "/donate?crisis=no-such-crisis");
     expect(appealHeadings()).toHaveLength(0);
     expect(screen.getByText(/No donation appeals match/i)).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: /clear.*(search|filter)/i })
     );
     expect(appealHeadings()).toHaveLength(2);
+  });
+});
+
+describe("homepage-only destinations withheld (ticket 24)", () => {
+  it("seed homepage destinations fail closed: no appeals, no donation links, explicit reason", () => {
+    renderPage(sampleDataset);
+    expect(appealHeadings()).toHaveLength(0);
+    expect(externalDonateLinks()).toHaveLength(0);
+    expect(
+      screen.getAllByText(/No eligible donation appeals are listed/i).length
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/generic homepage/i).length).toBeGreaterThan(0);
   });
 });
