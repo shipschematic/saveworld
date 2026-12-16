@@ -1,0 +1,323 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyCrisisFilters,
+  applyNeedFilters,
+  applyOpportunityFilters,
+  applyOrganizationFilters,
+  clearSelectedCrisis,
+  createDefaultFilters,
+  getSelectedCrisisIdFromSearchParams,
+  resolveSelectedCrisis,
+  selectCrisis,
+  type GlobalFilterState,
+} from "./filters";
+import type {
+  Crisis,
+  Need,
+  Opportunity,
+  Organization,
+  TrustAssessment,
+} from "./schemas";
+
+const attribution = {
+  sourceIds: ["src-1"],
+  publishedAt: "2026-01-01T00:00:00.000Z" as const,
+  retrievedAt: "2026-01-02T00:00:00.000Z" as const,
+  reviewedAt: "2026-06-01T00:00:00.000Z" as const,
+  confidence: "high" as const,
+};
+
+function crisis(overrides: Partial<Crisis> = {}): Crisis {
+  return {
+    id: "crisis-1",
+    slug: "crisis-one",
+    name: "Crisis One",
+    category: "conflict",
+    description: "A crisis",
+    status: "ongoing",
+    regionIds: ["africa"],
+    countries: [{ code: "KE", name: "Kenya" }],
+    location: null,
+    startedAt: null,
+    lastSignificantDevelopmentAt: null,
+    severity: { level: "high", basis: "Source", confidence: "medium" },
+    affectedPeople: {
+      value: null,
+      unit: null,
+      status: "unknown",
+      confidence: "low",
+    },
+    keyStatistics: [],
+    editorialFeatured: false,
+    publicationStatus: "published",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    attribution,
+    ...overrides,
+  };
+}
+
+function organization(overrides: Partial<Organization> = {}): Organization {
+  return {
+    id: "org-1",
+    slug: "org-one",
+    name: "Org One",
+    description: "An organization",
+    organizationType: "national-organization",
+    registrationJurisdiction: "Kenya",
+    officialWebsiteUrl: "https://example.org",
+    publicContactEmail: null,
+    geographicOperations: ["africa"],
+    focusAreas: ["food-and-nutrition"],
+    accountabilityLinks: [],
+    programmes: [],
+    publicationStatus: "published",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    attribution,
+    ...overrides,
+  };
+}
+
+function trust(
+  organizationId: string,
+  classification: TrustAssessment["classification"]
+): TrustAssessment {
+  return {
+    id: `trust-${organizationId}`,
+    organizationId,
+    classification,
+    assessedAt: "2026-01-01T00:00:00.000Z",
+    reviewExpiresAt: null,
+    evidenceIds: ["ev-1"],
+    reviewer: "Editorial team",
+    explanation: "Reviewed",
+    decisionHistory: [],
+    attribution,
+  };
+}
+
+function need(overrides: Partial<Need> = {}): Need {
+  return {
+    id: "need-1",
+    crisisId: "crisis-1",
+    category: "healthcare",
+    description: "Care",
+    geographicScope: "North",
+    urgencyLevel: "critical",
+    responsePhase: "immediate",
+    reportedQuantity: {
+      value: 10,
+      unit: "people",
+      status: "estimated",
+      confidence: "medium",
+    },
+    reportedUnmetRequirement: {
+      value: null,
+      unit: null,
+      status: "unknown",
+      confidence: "low",
+    },
+    documentedResponse: {
+      coverageStatus: "unknown",
+      description: "Unknown",
+      organizationIds: [],
+      confidence: "low",
+    },
+    attribution,
+    ...overrides,
+  };
+}
+
+function opportunity(overrides: Partial<Opportunity> = {}): Opportunity {
+  return {
+    id: "opp-1",
+    slug: "opp-one",
+    organizationId: "org-1",
+    crisisId: "crisis-1",
+    title: "Volunteer",
+    description: "Help",
+    opportunityType: "remote-volunteering",
+    participationMode: "remote",
+    skills: ["translation"],
+    locationLabel: null,
+    eligibility: "Adults",
+    requiredQualifications: "None",
+    timeCommitment: "2 hours/week",
+    safetyAndTrainingRequirements: "Briefing provided",
+    applicationUrl: "https://example.org/apply",
+    verificationStatus: "verified",
+    status: "open",
+    closingAt: null,
+    lastCheckedAt: "2026-06-01T00:00:00.000Z",
+    attribution,
+    ...overrides,
+  };
+}
+
+describe("crisis filters", () => {
+  it("draft crises are excluded by default", () => {
+    const results = applyCrisisFilters(
+      [crisis(), crisis({ id: "crisis-2", publicationStatus: "draft" })],
+      createDefaultFilters().crises
+    );
+    expect(results.map((c) => c.id)).toEqual(["crisis-1"]);
+  });
+
+  it("filters by category, status, region and country", () => {
+    const filters = createDefaultFilters().crises;
+    expect(
+      applyCrisisFilters([crisis({ category: "conflict" })], {
+        ...filters,
+        categories: ["natural-disaster"],
+      })
+    ).toHaveLength(0);
+    expect(
+      applyCrisisFilters([crisis()], { ...filters, statuses: ["emerging"] })
+    ).toHaveLength(0);
+    expect(
+      applyCrisisFilters([crisis()], { ...filters, regionIds: ["europe"] })
+    ).toHaveLength(0);
+    expect(
+      applyCrisisFilters([crisis()], { ...filters, countryCodes: ["FR"] })
+    ).toHaveLength(0);
+    expect(
+      applyCrisisFilters([crisis()], {
+        ...filters,
+        categories: ["conflict"],
+        statuses: ["ongoing"],
+        regionIds: ["africa"],
+        countryCodes: ["KE"],
+      })
+    ).toHaveLength(1);
+  });
+
+  it("search query matches name and description", () => {
+    const filters = { ...createDefaultFilters(), searchQuery: "missing" };
+    expect(
+      applyCrisisFilters([crisis()], filters.crises, filters.searchQuery)
+    ).toHaveLength(0);
+    expect(
+      applyCrisisFilters([crisis()], filters.crises, "crisis one")
+    ).toHaveLength(1);
+  });
+});
+
+describe("organization filters (trust is separate from relevance)", () => {
+  it("filters by trust classification via assessments", () => {
+    const orgs = [
+      organization(),
+      organization({ id: "org-2", slug: "org-two" }),
+    ];
+    const assessments = [
+      trust("org-1", "VERIFIED"),
+      trust("org-2", "UNVERIFIED"),
+    ];
+    const filters = createDefaultFilters().organizations;
+    const results = applyOrganizationFilters(
+      orgs,
+      { ...filters, trustClassifications: ["VERIFIED"] },
+      assessments
+    );
+    expect(results.map((o) => o.id)).toEqual(["org-1"]);
+  });
+
+  it("filters by type and focus area", () => {
+    const filters = createDefaultFilters().organizations;
+    expect(
+      applyOrganizationFilters([organization()], {
+        ...filters,
+        organizationTypes: ["local-organization"],
+      })
+    ).toHaveLength(0);
+    expect(
+      applyOrganizationFilters([organization()], {
+        ...filters,
+        focusAreas: ["healthcare"],
+      })
+    ).toHaveLength(0);
+    expect(applyOrganizationFilters([organization()], filters)).toHaveLength(1);
+  });
+});
+
+describe("need and opportunity filters", () => {
+  it("needs filter by category, urgency and phase", () => {
+    const filters = createDefaultFilters().needs;
+    expect(
+      applyNeedFilters([need()], { ...filters, categories: ["education"] })
+    ).toHaveLength(0);
+    expect(
+      applyNeedFilters([need()], {
+        ...filters,
+        categories: ["healthcare"],
+        urgencyLevels: ["critical"],
+        responsePhases: ["immediate"],
+      })
+    ).toHaveLength(1);
+  });
+
+  it("opportunities filter by type, mode, crisis, skill and exclude closed by default", () => {
+    const filters = createDefaultFilters().opportunities;
+    expect(
+      applyOpportunityFilters([opportunity()], {
+        ...filters,
+        opportunityTypes: ["logistics"],
+      })
+    ).toHaveLength(0);
+    expect(
+      applyOpportunityFilters([opportunity()], {
+        ...filters,
+        skills: ["medicine"],
+      })
+    ).toHaveLength(0);
+    expect(
+      applyOpportunityFilters([opportunity()], {
+        ...filters,
+        crisisId: "crisis-9",
+      })
+    ).toHaveLength(0);
+    expect(
+      applyOpportunityFilters([opportunity({ status: "closed" })], filters)
+    ).toHaveLength(0);
+    expect(
+      applyOpportunityFilters([opportunity()], {
+        ...filters,
+        opportunityTypes: ["remote-volunteering"],
+        participationModes: ["remote"],
+        crisisId: "crisis-1",
+        skills: ["translation"],
+      })
+    ).toHaveLength(1);
+  });
+});
+
+describe("selected crisis + default state", () => {
+  it("defaults are empty selections and published-only derived filtering", () => {
+    const state: GlobalFilterState = createDefaultFilters();
+    expect(state.selectedCrisis.crisisId).toBeNull();
+    expect(state.crises.categories).toEqual([]);
+  });
+
+  it("select, resolve and clear crisis selection", () => {
+    const state = createDefaultFilters();
+    const selected = selectCrisis(state.selectedCrisis, "crisis-1", "globe");
+    expect(selected).toEqual({ crisisId: "crisis-1", source: "globe" });
+    expect(resolveSelectedCrisis(selected, [crisis()])?.id).toBe("crisis-1");
+    expect(resolveSelectedCrisis(selected, [])).toBeNull();
+    expect(clearSelectedCrisis(selected)).toEqual({
+      crisisId: null,
+      source: null,
+    });
+  });
+
+  it("reads crisis id from URL search params", () => {
+    expect(
+      getSelectedCrisisIdFromSearchParams(
+        new URLSearchParams("crisis=crisis-1&x=1")
+      )
+    ).toBe("crisis-1");
+    expect(
+      getSelectedCrisisIdFromSearchParams(new URLSearchParams())
+    ).toBeNull();
+  });
+});
