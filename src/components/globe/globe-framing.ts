@@ -162,6 +162,53 @@ export function initialGlobeRotationY(
 }
 
 /**
+ * One graticule line family segment. `valueDegrees` is the fixed
+ * coordinate of the line: latitude for parallels, longitude for
+ * meridians.
+ */
+type GraticuleVisit = (
+  from: [number, number, number],
+  to: [number, number, number],
+  valueDegrees: number
+) => void;
+
+/**
+ * Shared graticule traversal: parallels every `stepDegrees` of
+ * latitude and meridians every `stepDegrees` of longitude, each
+ * approximated by short segments. Callers decide how to collect the
+ * segments (flat buffer or hierarchical layers).
+ */
+function visitGraticuleSegments(
+  radius: number,
+  stepDegrees: number,
+  visit: GraticuleVisit
+): void {
+  // Parallels (constant latitude), poles excluded as degenerate points.
+  for (let latitude = -80; latitude <= 80; latitude += stepDegrees) {
+    const segmentDegrees = 5;
+    for (let longitude = -180; longitude < 180; longitude += segmentDegrees) {
+      visit(
+        latLonToPosition(latitude, longitude, radius),
+        latLonToPosition(latitude, longitude + segmentDegrees, radius),
+        latitude
+      );
+    }
+  }
+
+  // Meridians (constant longitude).
+  for (let longitude = -180; longitude < 180; longitude += stepDegrees) {
+    const segmentDegrees = 5;
+    for (let latitude = -90; latitude < 90; latitude += segmentDegrees) {
+      visit(
+        latLonToPosition(latitude, longitude, radius),
+        latLonToPosition(latitude + segmentDegrees, longitude, radius),
+        longitude
+      );
+    }
+  }
+}
+
+/**
  * Line-segment positions for a latitude/longitude graticule on the
  * sphere surface: parallels every `stepDegrees` of latitude and
  * meridians every `stepDegrees` of longitude. These are the
@@ -170,27 +217,39 @@ export function initialGlobeRotationY(
  */
 export function graticulePositions(radius: number, stepDegrees = 20): number[] {
   const positions: number[] = [];
-  const push = (latitude: number, longitude: number) => {
-    positions.push(...latLonToPosition(latitude, longitude, radius));
-  };
-
-  // Parallels (constant latitude), poles excluded as degenerate points.
-  for (let latitude = -80; latitude <= 80; latitude += stepDegrees) {
-    const segmentDegrees = 5;
-    for (let longitude = -180; longitude < 180; longitude += segmentDegrees) {
-      push(latitude, longitude);
-      push(latitude, longitude + segmentDegrees);
-    }
-  }
-
-  // Meridians (constant longitude).
-  for (let longitude = -180; longitude < 180; longitude += stepDegrees) {
-    const segmentDegrees = 5;
-    for (let latitude = -90; latitude < 90; latitude += segmentDegrees) {
-      push(latitude, longitude);
-      push(latitude + segmentDegrees, longitude);
-    }
-  }
-
+  visitGraticuleSegments(radius, stepDegrees, (from, to) => {
+    positions.push(...from, ...to);
+  });
   return positions;
+}
+
+/** Major lines repeat every 60°: equator, prime meridian and sextants. */
+const GRATICULE_MAJOR_EVERY_DEGREES = 60;
+
+export interface GraticuleLayers {
+  /** Equator, prime meridian and every 60° line: the visual hierarchy. */
+  major: number[];
+  /** All remaining lines at the configured step. */
+  minor: number[];
+}
+
+/**
+ * The same graticule as `graticulePositions`, split into a major/minor
+ * hierarchy so the grid reads as geography (equator and sextants
+ * brighter) instead of a uniform mesh. The union of both buffers is
+ * exactly the `graticulePositions` output.
+ */
+export function graticuleLayers(
+  radius: number,
+  stepDegrees = 20
+): GraticuleLayers {
+  const layers: GraticuleLayers = { major: [], minor: [] };
+  visitGraticuleSegments(radius, stepDegrees, (from, to, valueDegrees) => {
+    const target =
+      Math.abs(valueDegrees) % GRATICULE_MAJOR_EVERY_DEGREES === 0
+        ? layers.major
+        : layers.minor;
+    target.push(...from, ...to);
+  });
+  return layers;
 }
