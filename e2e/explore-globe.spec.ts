@@ -127,10 +127,10 @@ test.describe("explore globe", () => {
       );
       expect(overflow).toBeLessThanOrEqual(viewport.width);
 
-      // Screenshot the globe container (role="img"), not the canvas
-      // element: mobile overlay scrollbars can enter a canvas-element
-      // clip at the right edge and fake a cropped sphere.
-      const globe = page.getByRole("img", { name: /Stylised 3D globe/i });
+      // Screenshot the globe container (role="group", ticket 39), not
+      // the canvas element: mobile overlay scrollbars can enter a
+      // canvas-element clip at the right edge and fake a cropped sphere.
+      const globe = page.getByRole("group", { name: /Stylised 3D globe/i });
       await expect(globe).toBeVisible();
       const screenshot = await globe.screenshot();
       const analysis = await page.evaluate(
@@ -246,4 +246,50 @@ test.describe("explore globe", () => {
       expect(analysis.markerPixels).toBeGreaterThan(20);
     });
   }
+
+  test("keyboard: labelled rotate buttons and arrow keys operate the globe (ticket 39)", async ({
+    page,
+  }) => {
+    await page.goto("/explore");
+    await expect(page.locator("canvas").first()).toBeVisible({
+      timeout: 15000,
+    });
+
+    // No pointer required: four labelled rotate buttons exist and are
+    // at least 44px targets.
+    for (const name of [
+      "Rotate globe left",
+      "Rotate globe right",
+      "Rotate globe up",
+      "Rotate globe down",
+    ]) {
+      const button = page.getByRole("button", { name });
+      await expect(button).toBeVisible();
+      await expect(button).toBeEnabled();
+      const box = await button.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+
+    // Keyboard activation of a rotate button.
+    const right = page.getByRole("button", { name: "Rotate globe right" });
+    await right.focus();
+    await expect(right).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    // Arrow keys on the focusable globe group also rotate (and do not
+    // scroll the page away).
+    const group = page.getByRole("group", { name: /Stylised 3D globe/i });
+    await group.focus();
+    await expect(group).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
+    await expect(group).toBeFocused();
+
+    // The text equivalents remain available after keyboard rotation.
+    await expect(page.getByText(/Graticule lines are latitude/i)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Sudan conflict/i })
+    ).toBeVisible();
+  });
 });

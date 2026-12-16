@@ -5,9 +5,14 @@ import {
   ATMOSPHERE_SCALE,
   GLOBE_FIT_RADIUS,
   GLOBE_RADIUS,
+  GLOBE_ROTATE_STEP_RAD,
+  GLOBE_TILT_LIMIT_RAD,
   cameraDistanceForGlobe,
+  clampGlobeTilt,
+  globeRotateStep,
   graticulePositions,
   initialGlobeRotationY,
+  steppedGlobeTilt,
 } from "./globe-framing";
 
 /** Apply the same Y rotation three.js applies to the spin group. */
@@ -100,6 +105,39 @@ describe("globe framing (ticket 34, ISSUE-007)", () => {
 
   it("rotation is unchanged for an empty longitude list", () => {
     expect(initialGlobeRotationY([])).toBe(0);
+  });
+});
+
+describe("keyboard/button globe rotation (ticket 39)", () => {
+  it("left/right step spin and up/down step tilt by the same step", () => {
+    expect(globeRotateStep("right")).toEqual({
+      spinDelta: GLOBE_ROTATE_STEP_RAD,
+      tiltDelta: 0,
+    });
+    expect(globeRotateStep("left")).toEqual({
+      spinDelta: -GLOBE_ROTATE_STEP_RAD,
+      tiltDelta: 0,
+    });
+    expect(globeRotateStep("down")).toEqual({
+      spinDelta: 0,
+      tiltDelta: GLOBE_ROTATE_STEP_RAD,
+    });
+    expect(globeRotateStep("up")).toEqual({
+      spinDelta: 0,
+      tiltDelta: -GLOBE_ROTATE_STEP_RAD,
+    });
+    expect(GLOBE_ROTATE_STEP_RAD).toBeGreaterThan(0);
+    expect(GLOBE_ROTATE_STEP_RAD).toBeLessThan(Math.PI / 6);
+  });
+
+  it("tilt stays clamped to the existing drag limit", () => {
+    expect(GLOBE_TILT_LIMIT_RAD).toBe(1.1);
+    expect(clampGlobeTilt(99)).toBe(1.1);
+    expect(clampGlobeTilt(-99)).toBe(-1.1);
+    expect(steppedGlobeTilt(1.1, "down")).toBe(1.1);
+    expect(steppedGlobeTilt(-1.1, "up")).toBe(-1.1);
+    expect(steppedGlobeTilt(0, "down")).toBeCloseTo(GLOBE_ROTATE_STEP_RAD);
+    expect(steppedGlobeTilt(0.2, "left")).toBe(0.2);
   });
 });
 

@@ -1,5 +1,5 @@
 import { act, render, screen, fireEvent } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleDataset } from "../../domain/index";
 import type { Crisis } from "../../domain/index";
 
@@ -11,6 +11,10 @@ vi.mock("maplibre-gl", () => {
     sources = new Map<string, unknown>();
     layers: unknown[] = [];
     controls: string[] = [];
+    controlOptions: unknown[] = [];
+    flyToCalls: unknown[] = [];
+    jumpToCalls: unknown[] = [];
+    fitBoundsCalls: unknown[][] = [];
     resizeCalls = 0;
     removed = false;
     constructor(options: Record<string, unknown>) {
@@ -21,8 +25,9 @@ vi.mock("maplibre-gl", () => {
       this.handlers.set(event, handler);
       return this;
     }
-    addControl(control: object) {
+    addControl(control: object, options?: unknown) {
       this.controls.push(control.constructor.name);
+      this.controlOptions.push(options);
       return this;
     }
     resize() {
@@ -43,10 +48,16 @@ vi.mock("maplibre-gl", () => {
     setLayoutProperty() {
       return this;
     }
-    fitBounds() {
+    fitBounds(...args: unknown[]) {
+      this.fitBoundsCalls.push(args);
       return this;
     }
-    flyTo() {
+    flyTo(options: unknown) {
+      this.flyToCalls.push(options);
+      return this;
+    }
+    jumpTo(options: unknown) {
+      this.jumpToCalls.push(options);
       return this;
     }
     getBounds() {
@@ -138,6 +149,33 @@ function markerFor(name: RegExp) {
   );
 }
 
+/** Visual (severity-sized) span inside the >=44px hit-area button. */
+function visualFor(name: RegExp) {
+  const marker = markerFor(name);
+  return marker?.element.querySelector<HTMLElement>("[data-map-marker-visual]");
+}
+
+function stubReducedMotion(matches: boolean) {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: query.includes("prefers-reduced-motion") ? matches : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    }))
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.body.style.overflow = "";
+});
+
 describe("CrisisMap (MapLibre stubbed)", () => {
   it("creates one marker per located seed crisis with an accessible name", () => {
     renderMap();
@@ -192,7 +230,7 @@ describe("CrisisMap (MapLibre stubbed)", () => {
     expect(label).toContain("freshness current");
     expect(label).not.toMatch(/stale/i);
     expect(sudan?.element.title).not.toMatch(/stale/i);
-    expect(sudan?.element.style.cssText).toMatch(
+    expect(visualFor(/Sudan/i)?.style.cssText).toMatch(
       /background:\s*rgb\(248, 113, 113\)/i
     );
   });
@@ -203,8 +241,10 @@ describe("CrisisMap (MapLibre stubbed)", () => {
     const label = sudan?.element.getAttribute("aria-label") ?? "";
     expect(label).toMatch(/stale record/i);
     expect(sudan?.element.title).toMatch(/stale record/i);
-    expect(sudan?.element.style.cssText).toMatch(/rgb\(254, 243, 199\)/i);
-    expect(sudan?.element.style.cssText).toMatch(/repeating-linear-gradient/i);
+    expect(visualFor(/Sudan/i)?.style.cssText).toMatch(/rgb\(254, 243, 199\)/i);
+    expect(visualFor(/Sudan/i)?.style.cssText).toMatch(
+      /repeating-linear-gradient/i
+    );
   });
 
   it("encodes category glyph and severity size on markers", () => {
@@ -214,9 +254,14 @@ describe("CrisisMap (MapLibre stubbed)", () => {
     const ukraine = markerFor(/Ukraine/i);
     expect(sudan?.element.textContent).toBe("◆");
     expect(myanmar?.element.textContent).toBe("▲");
-    expect(sudan?.element.style.width).toBe("48px");
-    expect(ukraine?.element.style.width).toBe("40px");
-    expect(myanmar?.element.style.width).toBe("32px");
+    // Severity size stays visual; the button itself is the >=44px hit area.
+    expect(visualFor(/Sudan/i)?.style.width).toBe("48px");
+    expect(visualFor(/Ukraine/i)?.style.width).toBe("40px");
+    expect(visualFor(/Myanmar/i)?.style.width).toBe("32px");
+    for (const marker of [sudan, ukraine, myanmar]) {
+      expect(marker?.element.style.minWidth).toBe("44px");
+      expect(marker?.element.style.minHeight).toBe("44px");
+    }
     expect(myanmar?.element.getAttribute("aria-label")).toContain(
       "natural-disaster (triangle cone marker)"
     );
@@ -231,11 +276,16 @@ describe("CrisisMap (MapLibre stubbed)", () => {
   it("encodes status cue outside the marker fill", () => {
     renderMap({ now: "2026-06-15T12:00:00.000Z" });
     const sudan = markerFor(/Sudan/i);
-    const myanmar = markerFor(/Myanmar/i);
-    const ukraine = markerFor(/Ukraine/i);
-    expect(sudan?.element.style.boxShadow).toMatch(/0px 0px 0px 3px/i);
-    expect(myanmar?.element.style.outlineStyle).toBe("dotted");
-    expect(ukraine?.element.style.outlineStyle).toBe("none");
+    // Status ring lives on the visual span, outside its fill.
+    expect(visualFor(/Sudan/i)?.style.boxShadow).toMatch(/0px 0px 0px 3px/i);
+    expect(visualFor(/Myanmar/i)?.style.outlineStyle).toBe("dotted");
+    expect(visualFor(/Ukraine/i)?.style.outlineStyle).toBe("none");
+    // Focus ring must not fight the status outline: the button carries a
+    // :focus-visible style rule instead of an inline outline.
+    expect(sudan?.element.style.outlineStyle).not.toBe("dotted");
+    const styleText = document.querySelector("style")?.textContent ?? "";
+    expect(styleText).toMatch(/:focus-visible/);
+    expect(styleText).toMatch(/crisis-map-marker/);
   });
 
   it("renders a legend explaining every marker encoding", () => {
@@ -343,6 +393,64 @@ describe("CrisisMap (MapLibre stubbed)", () => {
       "aria-expanded",
       "false"
     );
+    expect(container.className).toMatch(/h-\[420px\]/);
+  });
+
+  it("enlarges vendor navigation-control buttons to 44px touch targets", () => {
+    renderMap();
+    const styleText = document.querySelector("style")?.textContent ?? "";
+    expect(styleText).toMatch(/maplibregl-ctrl button/);
+    expect(styleText).toMatch(/min-width:\s*44px/);
+    expect(styleText).toMatch(/min-height:\s*44px/);
+  });
+
+  it("moves instantly (jumpTo, duration-0 fitBounds) under reduced motion and flies otherwise", () => {
+    stubReducedMotion(true);
+    const { rerender, onSelectCrisis } = renderMap();
+    const instance = MockMapClass.instances[0] as unknown as {
+      flyToCalls: unknown[];
+      jumpToCalls: unknown[];
+      fitBoundsCalls: unknown[][];
+      trigger: (event: string) => void;
+    };
+    act(() => instance.trigger("load"));
+    expect(instance.fitBoundsCalls.length).toBeGreaterThan(0);
+    for (const args of instance.fitBoundsCalls) {
+      expect(args[1]).toMatchObject({ duration: 0 });
+    }
+    rerender(
+      <CrisisMap
+        crises={sampleDataset.crises}
+        selectedCrisisId="crisis-sudan-conflict"
+        activeLayers={{ locations: true }}
+        onSelectCrisis={onSelectCrisis}
+        now="2026-06-15T12:00:00.000Z"
+      />
+    );
+    expect(instance.jumpToCalls.length).toBeGreaterThan(0);
+    expect(instance.flyToCalls).toHaveLength(0);
+  });
+
+  it("expand mode: Escape closes, focus moves in and returns, body scroll locks", async () => {
+    const userModule = await import("@testing-library/user-event");
+    const user = userModule.default.setup();
+    renderMap();
+    const container = screen.getByRole("group", {
+      name: /operational map of crises/i,
+    });
+    const expand = screen.getByRole("button", { name: /expand map/i });
+    expand.focus();
+    await user.click(expand);
+    const shrink = screen.getByRole("button", { name: /shrink map/i });
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(shrink).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: /expand map/i })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
+    expect(document.body.style.overflow).toBe("");
+    expect(screen.getByRole("button", { name: /expand map/i })).toHaveFocus();
     expect(container.className).toMatch(/h-\[420px\]/);
   });
 

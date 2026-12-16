@@ -14,8 +14,11 @@ import {
   GLOBE_FIT_RADIUS,
   GLOBE_RADIUS,
   cameraDistanceForGlobe,
+  clampGlobeTilt,
+  globeRotateStep,
   graticulePositions,
   initialGlobeRotationY,
+  type GlobeRotateDirection,
 } from "./globe-framing";
 
 const GLOBE_CAMERA_FOV = 40;
@@ -28,6 +31,14 @@ interface GlobeCanvasProps {
   reducedMotion: boolean;
   onSelect: (crisis: Crisis, source: "globe") => void;
   onContextLost?: () => void;
+  /**
+   * Registers the keyboard/button rotation handler (ticket 39) so the
+   * DOM controls in GlobeSection can rotate the globe without a pointer.
+   * Called with `null` on unmount.
+   */
+  onRegisterRotate?: (
+    rotate: ((direction: GlobeRotateDirection) => void) | null
+  ) => void;
 }
 
 function MarkerGeometry({
@@ -157,11 +168,13 @@ function GlobeControls({
   spinRef,
   draggingRef,
   onContextLost,
+  onRegisterRotate,
 }: {
   tiltRef: React.RefObject<THREE.Group | null>;
   spinRef: React.RefObject<THREE.Group | null>;
   draggingRef: React.RefObject<boolean>;
   onContextLost?: () => void;
+  onRegisterRotate?: GlobeCanvasProps["onRegisterRotate"];
 }) {
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
@@ -184,10 +197,8 @@ function GlobeControls({
       lastX = event.clientX;
       lastY = event.clientY;
       spinRef.current.rotation.y += dx * 0.005;
-      tiltRef.current.rotation.x = THREE.MathUtils.clamp(
-        tiltRef.current.rotation.x + dy * 0.005,
-        -1.1,
-        1.1
+      tiltRef.current.rotation.x = clampGlobeTilt(
+        tiltRef.current.rotation.x + dy * 0.005
       );
       invalidate();
     };
@@ -212,6 +223,24 @@ function GlobeControls({
       document.body.style.cursor = "";
     };
   }, [gl, spinRef, tiltRef, draggingRef, invalidate, onContextLost]);
+
+  // Keyboard/button rotation (ticket 39, ISSUE-038): same spin/tilt
+  // refs and tilt clamp as pointer drag, so non-pointer input reaches
+  // the identical rotation state. Invalidates a frame so the
+  // reduced-motion "demand" frameloop still renders each step.
+  useEffect(() => {
+    if (!onRegisterRotate) return;
+    onRegisterRotate((direction) => {
+      if (!spinRef.current || !tiltRef.current) return;
+      const step = globeRotateStep(direction);
+      spinRef.current.rotation.y += step.spinDelta;
+      tiltRef.current.rotation.x = clampGlobeTilt(
+        tiltRef.current.rotation.x + step.tiltDelta
+      );
+      invalidate();
+    });
+    return () => onRegisterRotate(null);
+  }, [invalidate, onRegisterRotate, spinRef, tiltRef]);
 
   return null;
 }
@@ -259,6 +288,7 @@ function GlobeScene({
   autoRotate,
   onSelect,
   onContextLost,
+  onRegisterRotate,
 }: Omit<GlobeCanvasProps, "reducedMotion">) {
   const tiltRef = useRef<THREE.Group>(null);
   const spinRef = useRef<THREE.Group>(null);
@@ -325,6 +355,7 @@ function GlobeScene({
         spinRef={spinRef}
         draggingRef={draggingRef}
         onContextLost={onContextLost}
+        onRegisterRotate={onRegisterRotate}
       />
       <GlobeCameraRig />
       <group ref={tiltRef} rotation={[GLOBE_AXIS_TILT, 0, 0]}>

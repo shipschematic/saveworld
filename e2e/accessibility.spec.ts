@@ -213,3 +213,47 @@ test("WebGL disabled: explore list fallback is axe-clean and operable", async ({
   await expect(page).toHaveURL(/[?&]crisis=sudan-conflict/);
   await expectNoAxeViolations(page, "/explore (WebGL disabled)");
 });
+
+test("ticket 39: map markers are >=44px targets and expand traps focus with Escape return", async ({
+  page,
+}) => {
+  // Live tiles (as in crises.spec marker test): markers only render
+  // once the map style loads.
+  await page.goto("/crises");
+  await expect(page.getByLabel(/operational map of crises/i)).toBeVisible();
+
+  // Touch equivalence: every marker's hit area (button) is at least
+  // 44px in both dimensions, even when its severity visual circle is
+  // smaller (e.g. moderate 32px, low 26px in the encoding).
+  const marker = page
+    .getByRole("button", { name: /on map:.*severity/i })
+    .first();
+  await expect(marker).toBeVisible({ timeout: 15000 });
+  const box = await marker.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+  // Expand mode: focus moves in, Escape closes and returns focus.
+  const expand = page.getByRole("button", { name: /expand map/i });
+  await expand.click();
+  const shrink = page.getByRole("button", { name: /shrink map/i });
+  await expect(shrink).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: /expand map/i })).toBeFocused();
+});
+
+test("ticket 39: reduced-motion map selection is instant (jumpTo path operable)", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/crises");
+  await expect(page.getByLabel(/operational map of crises/i)).toBeVisible();
+  await page
+    .getByRole("button", { name: /Sudan.*severity/i })
+    .first()
+    .click();
+  // Crisis preview updates without waiting for a flyTo animation.
+  await expect(
+    page.getByRole("link", { name: /crisis profile/i }).first()
+  ).toBeVisible({ timeout: 5000 });
+});

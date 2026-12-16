@@ -127,13 +127,13 @@ export default function CrisisPreview({
       </div>
       <p className="mt-5 flex flex-wrap gap-3">
         <Link
-          className="inline-block bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-700"
+          className="inline-flex min-h-11 items-center bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-700"
           to={crisisProfileHref(crisis.slug, carriedParams)}
         >
           View {crisis.name} crisis profile
         </Link>
         <Link
-          className="inline-block px-4 py-2 font-semibold text-teal-900 underline decoration-2 underline-offset-4 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="inline-flex min-h-11 items-center px-4 py-2 font-semibold text-teal-900 underline decoration-2 underline-offset-4 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
           to={crisisDiscoveryHref("/crises", carriedParams, {
             crisisId: crisis.slug,
           })}
