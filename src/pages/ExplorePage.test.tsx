@@ -146,6 +146,78 @@ describe("explore globe route (WebGL unavailable in jsdom)", () => {
     expect(screen.getByText(/12 June 2026/)).toBeInTheDocument();
   });
 
+  it("exposes the shared narrowing controls (ticket 31)", async () => {
+    renderExplore("/explore");
+    const user = userEvent.setup();
+    expect(screen.getByLabelText(/search crises/i)).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/^europe$/i));
+    expect(screen.getByTestId("location-search")).toHaveTextContent(
+      "region=europe"
+    );
+    expect(
+      screen.getByRole("button", { name: /Ukraine war/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Sudan conflict/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it("deep link with the directory param model narrows explore identically", () => {
+    renderExplore(
+      "/explore?q=ukraine&category=conflict&status=ongoing&region=europe&crisis=ukraine-war"
+    );
+    expect(
+      screen.getByRole("button", { name: /Ukraine war/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Sudan conflict/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: /Ukraine war/i })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^europe$/i)).toBeChecked();
+    expect(
+      (screen.getByLabelText(/search crises/i) as HTMLInputElement).value
+    ).toBe("ukraine");
+  });
+
+  it("zero results shows an honest state with clear-filters; clearing restores the list", async () => {
+    renderExplore("/explore?q=zzzz-no-match");
+    expect(
+      screen.getByText(/no crises match the current filters/i)
+    ).toBeInTheDocument();
+    // Never implies absence of need.
+    expect(
+      screen.getByText(
+        /does not mean no humanitarian need|no listed crisis matches/i
+      )
+    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    const clearButtons = screen.getAllByRole("button", {
+      name: /clear filters/i,
+    });
+    await user.click(clearButtons[clearButtons.length - 1]);
+    expect(
+      screen.getByRole("button", { name: /Sudan conflict/i })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("location-search")).not.toHaveTextContent("q=");
+  });
+
+  it("keyword typing and category toggles write the shared URL params", async () => {
+    renderExplore("/explore");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/search crises/i), "sudan");
+    expect(screen.getByTestId("location-search")).toHaveTextContent("q=sudan");
+    await user.click(screen.getByLabelText(/natural disaster/i));
+    const search = screen.getByTestId("location-search").textContent ?? "";
+    expect(search).toContain("q=sudan");
+    expect(search).toContain("category=natural-disaster");
+    // Sudan is conflict, so Sudan + natural-disaster yields the honest zero state.
+    expect(
+      screen.getByText(/no crises match the current filters/i)
+    ).toBeInTheDocument();
+  });
+
   it("reduced-motion preference is announced and stops auto-rotation", () => {
     stubReducedMotion(true);
     renderExplore();

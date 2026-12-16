@@ -17,6 +17,7 @@ import type {
   TrustClassification,
   UrgencyLevel,
 } from "./enums";
+import { CRISIS_CATEGORIES, CRISIS_STATUSES, REGION_IDS } from "./enums";
 import {
   getCurrentTrustAssessment,
   isTrustAssessmentExpired,
@@ -126,6 +127,106 @@ export function clearSelectedCrisis(
   _state: SelectedCrisisState
 ): SelectedCrisisState {
   return { crisisId: null, source: null };
+}
+
+/**
+ * Shareable crisis discovery state (ticket 31): keyword, crisis filters,
+ * the directory's opportunity/under-addressed derivations, and (via
+ * `crisis`) selection, all carried in URL search params so the directory
+ * and explore surfaces share one model and refresh/share/Back/Forward
+ * restore the same view. Param model:
+ *   q=<text> category=<csv> status=<csv> region=<csv> open=1 under=1
+ * Multi-values are comma-separated enum values; invalid values are
+ * ignored on parse and values are emitted in canonical enum order.
+ * Country codes have no surface control, so they stay at the default.
+ */
+export const CRISIS_SEARCH_TEXT_PARAM = "q";
+export const CRISIS_CATEGORY_SEARCH_PARAM = "category";
+export const CRISIS_STATUS_SEARCH_PARAM = "status";
+export const CRISIS_REGION_SEARCH_PARAM = "region";
+export const CRISIS_OPEN_OPPORTUNITIES_SEARCH_PARAM = "open";
+export const CRISIS_UNDER_ADDRESSED_SEARCH_PARAM = "under";
+
+export interface CrisisDiscoveryState {
+  filters: CrisisFilters;
+  searchQuery: string;
+  openOpportunitiesOnly: boolean;
+  underAddressedOnly: boolean;
+}
+
+export function createDefaultCrisisDiscoveryState(): CrisisDiscoveryState {
+  return {
+    filters: createDefaultFilters().crises,
+    searchQuery: "",
+    openOpportunitiesOnly: false,
+    underAddressedOnly: false,
+  };
+}
+
+function parseEnumList<T extends string>(
+  value: string | null,
+  allowed: readonly T[]
+): T[] {
+  if (value === null) return [];
+  const wanted = new Set(value.split(",").map((part) => part.trim()));
+  return allowed.filter((entry) => wanted.has(entry));
+}
+
+/** Parse the shared discovery state from URL search params (invalid ignored). */
+export function crisisDiscoveryStateFromSearchParams(
+  params: URLSearchParams
+): CrisisDiscoveryState {
+  const defaults = createDefaultCrisisDiscoveryState();
+  return {
+    filters: {
+      categories: parseEnumList(
+        params.get(CRISIS_CATEGORY_SEARCH_PARAM),
+        CRISIS_CATEGORIES
+      ),
+      statuses: parseEnumList(
+        params.get(CRISIS_STATUS_SEARCH_PARAM),
+        CRISIS_STATUSES
+      ),
+      regionIds: parseEnumList(
+        params.get(CRISIS_REGION_SEARCH_PARAM),
+        REGION_IDS
+      ),
+      countryCodes: defaults.filters.countryCodes,
+    },
+    searchQuery: params.get(CRISIS_SEARCH_TEXT_PARAM) ?? "",
+    openOpportunitiesOnly:
+      params.get(CRISIS_OPEN_OPPORTUNITIES_SEARCH_PARAM) === "1",
+    underAddressedOnly: params.get(CRISIS_UNDER_ADDRESSED_SEARCH_PARAM) === "1",
+  };
+}
+
+/**
+ * Return a copy of `params` with discovery params set from `state`:
+ * defaults are deleted (clean URLs), unrelated params (e.g. `crisis`
+ * selection) are preserved.
+ */
+export function applyCrisisDiscoveryStateToSearchParams(
+  params: URLSearchParams,
+  state: CrisisDiscoveryState
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  const setOrDelete = (name: string, value: string) => {
+    if (value.length > 0) next.set(name, value);
+    else next.delete(name);
+  };
+  setOrDelete(CRISIS_SEARCH_TEXT_PARAM, state.searchQuery.trim());
+  setOrDelete(CRISIS_CATEGORY_SEARCH_PARAM, state.filters.categories.join(","));
+  setOrDelete(CRISIS_STATUS_SEARCH_PARAM, state.filters.statuses.join(","));
+  setOrDelete(CRISIS_REGION_SEARCH_PARAM, state.filters.regionIds.join(","));
+  setOrDelete(
+    CRISIS_OPEN_OPPORTUNITIES_SEARCH_PARAM,
+    state.openOpportunitiesOnly ? "1" : ""
+  );
+  setOrDelete(
+    CRISIS_UNDER_ADDRESSED_SEARCH_PARAM,
+    state.underAddressedOnly ? "1" : ""
+  );
+  return next;
 }
 
 export function resolveSelectedCrisis<T extends Pick<Crisis, "id" | "slug">>(

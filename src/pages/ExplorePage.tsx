@@ -1,14 +1,9 @@
 import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
-  CRISIS_SEARCH_PARAM,
-  applyCrisisFilters,
-  createDefaultFilters,
   resolveReferenceInstant,
   resolveSelectedCrisis,
   sampleDataset,
-  selectCrisis,
-  selectedCrisisFromSearchParams,
   type Crisis,
   type ReferenceInstantInput,
 } from "../domain/index";
@@ -16,26 +11,53 @@ import CrisisList from "../components/globe/CrisisList";
 import CrisisPreview from "../components/globe/CrisisPreview";
 import GlobeSection from "../components/globe/GlobeSection";
 import { EmptyState } from "../components/states/States";
-
-type SelectionSource = "globe" | "directory";
+import CrisisFilters from "./crises/CrisisFilters";
+import { filterCrisesForDirectory } from "./crises/directory";
+import { useCrisisDiscoveryState } from "./crises/useCrisisDiscoveryState";
 
 /**
  * Operational crisis explorer (spec §4.4B/§4.5): a lazily-loaded cinematic
  * globe plus an always-available equivalent crisis list and preview.
- * Selection is shared state in the `crisis` URL search param (domain
- * filters.ts): marker clicks, list activation and deep links all read
- * and write the same param, so globe, directory and later map stay in
- * sync without an account. Sample seed data is labelled as sample; the
- * dataset capture date is provenance only, and freshness is assessed at
- * the unified reference instant (real current instant by default).
+ * Since ticket 31 the full discovery state — keyword, category/status/
+ * region filters, open/under-addressed narrowing, and selection in the
+ * `crisis` URL param — is the same URL-backed model as the crisis
+ * directory (`useCrisisDiscoveryState`): marker clicks, list activation,
+ * filter changes and deep links all read/write the same params, so
+ * globe, directory and map stay in sync without an account, and
+ * refresh/share/Back/Forward restore the same view. Sample seed data is
+ * labelled as sample; the dataset capture date is provenance only, and
+ * freshness is assessed at the unified reference instant (real current
+ * instant by default).
  */
 export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    discoveryState,
+    selectedState,
+    setSearchQuery,
+    toggleCategory,
+    toggleStatus,
+    toggleRegion,
+    setOpenOpportunitiesOnly,
+    setUnderAddressedOnly,
+    clearFilters,
+    writeSelectedCrisisId,
+  } = useCrisisDiscoveryState();
+  const {
+    filters: crisisFilters,
+    searchQuery,
+    openOpportunitiesOnly,
+    underAddressedOnly,
+  } = discoveryState;
 
   const crises = useMemo(
     () =>
-      applyCrisisFilters(sampleDataset.crises, createDefaultFilters().crises),
-    []
+      filterCrisesForDirectory(sampleDataset, {
+        crisisFilters,
+        searchQuery,
+        openOpportunitiesOnly,
+        underAddressedOnly,
+      }),
+    [crisisFilters, searchQuery, openOpportunitiesOnly, underAddressedOnly]
   );
   const sourcesById = useMemo(
     () => new Map(sampleDataset.sources.map((source) => [source.id, source])),
@@ -43,20 +65,15 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
   );
   const referenceInstant = useMemo(() => resolveReferenceInstant(now), [now]);
 
-  const selectedState = selectedCrisisFromSearchParams(searchParams);
-  const selectedCrisis = resolveSelectedCrisis(selectedState, crises) ?? null;
+  // Resolve selection against the full published set (as the directory
+  // does) so narrowing never silently drops the selected crisis.
+  const selectedCrisis =
+    resolveSelectedCrisis(selectedState, sampleDataset.crises) ?? null;
   const crisesWithLocation = crises.filter((crisis) => crisis.location);
 
-  const handleSelect = (crisis: Crisis, source: SelectionSource) => {
-    const next = selectCrisis(selectedState, crisis.id, source);
-    const nextParams = new URLSearchParams(searchParams);
-    if (next.crisisId) {
-      // Shareable slug in the URL; resolveSelectedCrisis matches id or slug.
-      nextParams.set(CRISIS_SEARCH_PARAM, crisis.slug);
-    } else {
-      nextParams.delete(CRISIS_SEARCH_PARAM);
-    }
-    setSearchParams(nextParams, { replace: true });
+  const handleSelect = (crisis: Crisis) => {
+    // Shareable slug in the URL; resolveSelectedCrisis matches id or slug.
+    writeSelectedCrisisId(crisis.slug);
   };
 
   return (
@@ -87,18 +104,51 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
         Freshness below is assessed at the current reference instant.
       </p>
 
-      {crises.length === 0 ? (
+      <div className="mt-6">
+        <CrisisFilters
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          crisisFilters={crisisFilters}
+          onToggleCategory={toggleCategory}
+          onToggleStatus={toggleStatus}
+          onToggleRegion={toggleRegion}
+          openOpportunitiesOnly={openOpportunitiesOnly}
+          onOpenOpportunitiesOnlyChange={setOpenOpportunitiesOnly}
+          underAddressedOnly={underAddressedOnly}
+          onUnderAddressedOnlyChange={setUnderAddressedOnly}
+          onClear={clearFilters}
+        />
+      </div>
+
+      <p aria-live="polite" className="mt-4 text-base text-slate-800">
+        Showing {crises.length} of {sampleDataset.crises.length} crises
+      </p>
+
+      {sampleDataset.crises.length === 0 ? (
         <EmptyState
           title="No crises listed yet"
           description="No published crises are available to explore right now. This does not mean there is no humanitarian need."
         />
+      ) : crises.length === 0 ? (
+        <EmptyState
+          title="No crises match the current filters"
+          description="Try clearing or loosening the filters. An empty result here does not mean no humanitarian need exists — it only means no listed crisis matches these filters."
+        >
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="mt-4 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          >
+            Clear filters
+          </button>
+        </EmptyState>
       ) : (
         <>
           <div className="mt-6">
             <GlobeSection
               crises={crisesWithLocation}
               selectedCrisisId={selectedCrisis?.id ?? null}
-              onSelect={(crisis) => handleSelect(crisis, "globe")}
+              onSelect={(crisis) => handleSelect(crisis)}
             />
           </div>
 
@@ -116,7 +166,7 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
                   crises={crises}
                   selectedCrisisId={selectedCrisis?.id ?? null}
                   now={referenceInstant}
-                  onSelect={(crisis) => handleSelect(crisis, "directory")}
+                  onSelect={(crisis) => handleSelect(crisis)}
                 />
               </div>
             </div>
