@@ -22,13 +22,13 @@ export default function MediaReferences({
 }) {
   if (mediaReferences.length === 0) {
     return (
-      <p className="mt-3 text-base text-slate-700">
+      <p className="mt-4 text-sm text-body">
         No media is published with this story.
       </p>
     );
   }
   return (
-    <ul className="mt-4 space-y-4">
+    <ul className="mt-5 space-y-6">
       {mediaReferences.map((media, index) => {
         if (media.rightsConfirmed && media.consentConfirmed) {
           return (
@@ -44,9 +44,9 @@ export default function MediaReferences({
                   width={media.width}
                   height={media.height}
                   loading="lazy"
-                  className="max-w-full rounded-md border border-slate-200"
+                  className="max-w-full rounded-card border border-line bg-surface-sunken"
                 />
-                <figcaption className="mt-2 text-sm text-slate-700">
+                <figcaption className="mt-2 border-t border-line pt-2 text-xs leading-relaxed text-muted">
                   Credit: {media.credit} · Rights confirmed · Consent confirmed
                 </figcaption>
               </figure>
@@ -56,12 +56,12 @@ export default function MediaReferences({
         return (
           <li
             key={`${media.url}-${index}`}
-            className="rounded-md bg-slate-50 px-4 py-3"
+            className="rounded-card border border-attention-border bg-surface-sunken px-4 py-3"
           >
-            <p className="font-semibold text-slate-900">
+            <p className="text-sm font-medium text-ink-soft">
               Media withheld — rights and consent are not both confirmed.
             </p>
-            <p className="mt-1 text-sm text-slate-700">
+            <p className="mt-1 text-xs leading-relaxed text-muted">
               Credit recorded: {media.credit}. The media itself is not shown
               until rights and consent are confirmed.
             </p>

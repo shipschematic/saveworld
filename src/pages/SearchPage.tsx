@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { EmptyState } from "../components/states/States";
 import {
+  eyebrowClass,
+  inlineLinkClass,
+  leadTextClass,
   pageTitleClass,
   primaryButtonClass,
   secondaryButtonClass,
@@ -62,12 +65,49 @@ function trustLine(result: SearchResult): string | null {
   return "Trust: " + classification;
 }
 
+function trustTone(result: SearchResult): string {
+  const trust = result.trustAssessment;
+  if (!trust || trust.classification === null || trust.expired) {
+    return "border-attention-border bg-attention-bg text-attention-text";
+  }
+  if (trust.classification === "VERIFIED") {
+    return "border-verified-border bg-verified-bg text-verified-text";
+  }
+  return "border-line bg-surface-sunken text-ink-soft";
+}
+
 function focusHeaderSearch() {
   document.getElementById("site-search")?.focus();
 }
 
 const reviseButtonClass = `mt-6 ${primaryButtonClass}`;
 const clearLinkClass = `mt-6 ml-3 ${secondaryButtonClass}`;
+
+function EmptySearch({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby="search-empty-title"
+      className="mt-12 border-t border-line pt-10"
+    >
+      <p className={eyebrowClass}>Search</p>
+      <h2 id="search-empty-title" className={`${sectionTitleClass} mt-2`}>
+        {title}
+      </h2>
+      <p className="mt-3 max-w-prose text-sm leading-relaxed text-body">
+        {description}
+      </p>
+      {children}
+    </section>
+  );
+}
 
 export default function SearchPage() {
   const [params] = useSearchParams();
@@ -84,21 +124,26 @@ export default function SearchPage() {
   );
 
   return (
-    <div>
-      <h1 className={pageTitleClass}>Search</h1>
-      <p className="mt-4 max-w-prose text-lg text-slate-700">
-        Search across SAVE THE WORLD.
-      </p>
+    <div className="pb-16">
+      <header>
+        <p className={eyebrowClass}>
+          Search
+          <span aria-hidden="true" className="h-px w-6 bg-line-strong" />
+          All published records
+        </p>
+        <h1 className={`${pageTitleClass} mt-3`}>Search</h1>
+        <p className={leadTextClass}>Search across SAVE THE WORLD.</p>
+      </header>
 
       {!query ? (
-        <EmptyState
+        <EmptySearch
           title="No search performed"
           description="Enter a search in the header search box to look across this dataset. A search with no query shows no records, and that does not mean there is no humanitarian need."
         >
           {reviseButton}
-        </EmptyState>
+        </EmptySearch>
       ) : outcome.total === 0 ? (
-        <EmptyState
+        <EmptySearch
           title={"No results for \u201C" + query + "\u201D"}
           description={
             outcome.indexedCount > 0
@@ -110,54 +155,64 @@ export default function SearchPage() {
           <Link to="/search" className={clearLinkClass}>
             Clear search
           </Link>
-        </EmptyState>
+        </EmptySearch>
       ) : (
         <>
-          <p className="mt-6 text-base text-slate-700" role="status">
-            {outcome.total} {outcome.total === 1 ? "result" : "results"} for{" "}
-            {"\u201C"}
-            {query}
-            {"\u201D"}, grouped by type. Ordering is by words matched, then
-            alphabetical — never by payment or promotion.
+          <p
+            className="mt-8 flex flex-wrap items-baseline gap-x-2 border-t border-line pt-5 text-sm text-body"
+            role="status"
+          >
+            <span className="data-num text-ink">{outcome.total}</span>{" "}
+            {outcome.total === 1 ? "result" : "results"} for{" "}
+            {`\u201C${query}\u201D`}, grouped by type. Ordering is by words
+            matched, then alphabetical — never by payment or promotion.
           </p>
           {SEARCH_INDEXED_TYPES.map((type) => {
             const items = outcome.byType[type];
             if (items.length === 0) return null;
             const headingId = "search-results-" + type;
             return (
-              <section key={type} aria-labelledby={headingId} className="mt-10">
-                <h2 id={headingId} className={sectionTitleClass}>
-                  {SEARCH_TYPE_LABELS[type]} ({items.length})
+              <section key={type} aria-labelledby={headingId} className="mt-12">
+                <h2
+                  id={headingId}
+                  className={`${sectionTitleClass} flex items-baseline gap-3`}
+                >
+                  {SEARCH_TYPE_LABELS[type]}
+                  <span className="data-num text-sm font-normal text-muted">
+                    ({items.length})
+                  </span>
                 </h2>
-                <ul className="mt-4 space-y-4">
+                <ul className="mt-4 divide-y divide-line border-y border-line">
                   {items.map((result) => {
                     const trust = trustLine(result);
                     return (
-                      <li
-                        key={result.id}
-                        className="rounded-lg border border-slate-200 p-4"
-                      >
-                        <h3 className="text-lg font-semibold text-slate-950">
-                          <Link
-                            to={result.href}
-                            className="underline decoration-primary decoration-2 underline-offset-4 hover:text-primary-deep focus-visible:outline-3 focus-visible:outline-primary"
-                          >
+                      <li key={result.id} className="py-5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="data-num rounded-full border border-line px-2 py-0.5 text-xs uppercase tracking-[0.12em] text-muted">
+                            {SEARCH_TYPE_SINGULAR[type]}
+                          </span>
+                          <span className="data-num text-xs text-muted">
+                            {capitalize(result.freshness)}
+                            {" · "}
+                            {formatReviewedDate(result.reviewedAt)}
+                            {result.statusLabel
+                              ? " · " + result.statusLabel
+                              : ""}
+                          </span>
+                        </div>
+                        <h3 className="mt-2 font-display text-display-xs font-medium text-ink">
+                          <Link to={result.href} className={inlineLinkClass}>
                             {result.title}
                           </Link>
                         </h3>
-                        <p className="mt-1 text-sm font-medium text-primary-deep">
-                          {SEARCH_TYPE_SINGULAR[type]} ·{" "}
-                          {capitalize(result.freshness)}
-                          {" — "}
-                          {formatReviewedDate(result.reviewedAt)}
-                          {result.statusLabel ? " · " + result.statusLabel : ""}
-                        </p>
                         {trust ? (
-                          <p className="mt-1 text-sm font-medium text-slate-800">
+                          <p
+                            className={`mt-2 inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${trustTone(result)}`}
+                          >
                             {trust}
                           </p>
                         ) : null}
-                        <p className="mt-2 max-w-prose text-base text-slate-700">
+                        <p className="mt-2 max-w-prose text-sm leading-relaxed text-body">
                           {result.summary}
                         </p>
                       </li>
@@ -171,7 +226,7 @@ export default function SearchPage() {
       )}
 
       {query ? (
-        <p className="mt-10 max-w-prose border-t border-slate-200 pt-4 text-sm text-slate-600">
+        <p className="mt-12 max-w-prose border-t border-line pt-5 text-xs leading-relaxed text-muted">
           Search covers {outcome.indexedCount} published records in this
           dataset: crises, organizations, needs, opportunities, stories and
           sources. It does not include donation appeals, impact records,
