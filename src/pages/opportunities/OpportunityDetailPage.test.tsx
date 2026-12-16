@@ -21,6 +21,22 @@ function renderDetail(slug: string, dataset: DomainDataset = sampleDataset) {
 }
 
 describe("opportunity detail page", () => {
+  it("renders no nested <main> in found or not-found states (shell owns it)", async () => {
+    const found = renderDetail("wfp-logistics-remote-sample");
+    await screen.findByRole("heading", { level: 1 });
+    expect(found.container.querySelectorAll("main")).toHaveLength(0);
+    found.unmount();
+
+    const missing = renderDetail("no-such-opportunity");
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: /opportunity not found/i,
+      })
+    ).toBeInTheDocument();
+    expect(missing.container.querySelectorAll("main")).toHaveLength(0);
+  });
+
   it("states completeness fields for a seed opportunity with gated external CTA", () => {
     const opp = sampleDataset.opportunities.find(
       (o) => o.slug === "wfp-logistics-remote-sample"

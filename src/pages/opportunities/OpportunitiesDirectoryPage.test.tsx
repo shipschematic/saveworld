@@ -16,6 +16,16 @@ function renderDirectory(dataset: DomainDataset = sampleDataset) {
   );
 }
 
+describe("opportunities directory landmark", () => {
+  it("renders no nested <main> (the shell owns the main landmark)", async () => {
+    const { container } = renderDirectory();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /opportunities/i })
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll("main")).toHaveLength(0);
+  });
+});
+
 function detailLinks(): HTMLAnchorElement[] {
   return screen
     .queryAllByRole("link")

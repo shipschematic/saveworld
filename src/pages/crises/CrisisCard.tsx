@@ -129,8 +129,8 @@ export default function CrisisCard({
           aria-pressed={selected}
           aria-label={
             selected
-              ? `Selected ${crisis.name} on map. Activate to clear selection`
-              : `Select ${crisis.name} on map and show preview`
+              ? `Selected on map: ${crisis.name}. Activate to clear selection`
+              : `Show on map: ${crisis.name}`
           }
           onClick={() => onToggleSelected(crisis)}
           className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
@@ -139,7 +139,7 @@ export default function CrisisCard({
         </button>
         <Link
           to={`/crises/${crisis.slug}`}
-          aria-label={`View ${crisis.name} profile`}
+          aria-label={`View crisis profile: ${crisis.name}`}
           className="inline-flex min-h-11 items-center rounded-md px-4 py-2 font-semibold text-teal-900 underline decoration-2 underline-offset-4 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
         >
           View crisis profile

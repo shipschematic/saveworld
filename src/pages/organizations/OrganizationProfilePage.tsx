@@ -78,7 +78,7 @@ function EvidenceList({
                 <a
                   href={ev.originalReferenceUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="font-semibold text-teal-900 underline underline-offset-2"
                 >
                   Evidence source (external)
@@ -324,7 +324,7 @@ export default function OrganizationProfilePage({
           <a
             href={org.officialWebsiteUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="font-semibold text-teal-900 underline underline-offset-2"
           >
             {org.name} official website (external)
@@ -341,7 +341,7 @@ export default function OrganizationProfilePage({
                 <a
                   href={l.url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="font-semibold text-teal-900 underline underline-offset-2"
                 >
                   {l.label} (external)
@@ -538,7 +538,7 @@ export default function OrganizationProfilePage({
                       <a
                         href={appeal.officialDestinationUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900"
                       >
                         Donate via the official {org.name} website (external)

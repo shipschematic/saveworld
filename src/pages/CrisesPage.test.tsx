@@ -205,7 +205,7 @@ describe("crisis directory (ticket 04)", () => {
     const sudan = cardFor(/Sudan conflict/i);
     await user.click(
       within(sudan).getByRole("button", {
-        name: /select.*Sudan|show.*Sudan.*map/i,
+        name: /show on map: Sudan/i,
       })
     );
     expect(screen.getByTestId("crisis-map")).toHaveTextContent(

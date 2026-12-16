@@ -144,7 +144,7 @@ export default function OpportunitiesDirectoryPage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
       <h1 className="text-3xl font-semibold text-slate-950">
         Contribution Exchange opportunities
       </h1>
@@ -511,6 +511,6 @@ export default function OpportunitiesDirectoryPage({
           )}
         </section>
       </div>
-    </main>
+    </div>
   );
 }
