@@ -14,6 +14,9 @@ import {
   formatMoney,
   formatQuantity,
   freshnessLabel,
+  GAP_EVIDENCE_KIND_LABELS,
+  gapEvidenceKind,
+  gapEvidenceKindExplanation,
   gapStatusExplanation,
   gapStatusLabel,
   humanLabel,
@@ -35,15 +38,21 @@ const chipClass =
 const dimensionTermClass = "font-semibold text-slate-900";
 const subHeadingClass = "text-base font-semibold text-slate-900";
 
-function FundingPanel({ view }: { view: NeedGapView }) {
+function FundingPanel({
+  view,
+  sourcesById,
+}: {
+  view: NeedGapView;
+  sourcesById: ReadonlyMap<string, Source>;
+}) {
   if (!view.hasReliableFundingFigures) {
     return (
       <div className="mt-4">
         <h3 className={subHeadingClass}>Resources</h3>
         <p className="mt-1 text-sm text-slate-700">
           No reliable funding figures are documented for appeals linked to this
-          crisis in this dataset. A funding gap is shown only where reliable
-          figures exist.
+          crisis in this dataset. A derived funding comparison is shown only
+          where reliable figures exist.
         </p>
       </div>
     );
@@ -70,6 +79,31 @@ function FundingPanel({ view }: { view: NeedGapView }) {
               <strong>{appeal.title}</strong> (
               {appealStatusLabel(appeal.status)})
             </p>
+            {appeal.attribution.sourceIds.length > 0 ? (
+              <p className="mt-1 text-sm text-slate-700">
+                Appeal source(s):{" "}
+                {appeal.attribution.sourceIds.map((sourceId) => {
+                  const source = sourcesById.get(sourceId);
+                  return source ? (
+                    <span key={sourceId}>
+                      <Link
+                        to={`/sources#source-${sourceId}`}
+                        aria-label={`${source.name} source record`}
+                        className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-900"
+                      >
+                        {source.name}
+                      </Link>{" "}
+                      · Published{" "}
+                      {formatDate(source.attribution.publishedAt)}{" "}
+                    </span>
+                  ) : (
+                    <span key={sourceId}>
+                      {sourceId} (source record not in this dataset){" "}
+                    </span>
+                  );
+                })}
+              </p>
+            ) : null}
             <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
               <li>Funds requested: {formatMoney(appeal.funding.requested)}</li>
               <li>Funds pledged: {formatMoney(appeal.funding.pledged)}</li>
@@ -85,9 +119,10 @@ function FundingPanel({ view }: { view: NeedGapView }) {
             </ul>
             {showGapSentence ? (
               <p className="mt-1 text-sm text-slate-700">
-                For this appeal, documented funds received are less than
-                documented funds requested. This compares only the two reliable
-                figures above; pledged funds are not included in either figure.
+                Derived comparison: for this appeal, documented funds received
+                are less than documented funds requested. This derived
+                comparison uses only the two reliable figures above; pledged
+                funds are not included in either figure.
               </p>
             ) : null}
           </div>
@@ -116,9 +151,7 @@ export default function NeedGapCard({
   const { need, crisis, assessment } = view;
   const freshness = getAttributionFreshness(need.attribution, referenceInstant);
   const missingItems = missingEvidenceItems(assessment);
-  const sourceNames = need.attribution.sourceIds
-    .map((id) => sourcesById.get(id)?.name ?? id)
-    .join(", ");
+  const evidenceKind = gapEvidenceKind(assessment);
 
   return (
     <article
@@ -148,6 +181,15 @@ export default function NeedGapCard({
       <p className="mt-2 text-sm text-slate-700">
         {gapStatusExplanation(assessment.status)}
       </p>
+
+      <div className="mt-5">
+        <h3 className={subHeadingClass}>Directly reported evidence</h3>
+        <p className="mt-1 text-sm text-slate-700">
+          The quantities and documented response below are as reported in the
+          source record for this need. Unknown means not reliably reported —
+          never zero, never no need, and never no response.
+        </p>
+      </div>
 
       <dl className="mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
         <div>
@@ -239,7 +281,14 @@ export default function NeedGapCard({
       </dl>
 
       <div className="mt-5">
-        <h3 className={subHeadingClass}>Assessment reasons</h3>
+        <h3 className={subHeadingClass}>Derived Opportunity Gap assessment</h3>
+        <p className="mt-1 text-sm text-slate-700">
+          <strong>{GAP_EVIDENCE_KIND_LABELS[evidenceKind]}</strong> —{" "}
+          {gapEvidenceKindExplanation(evidenceKind)}
+        </p>
+        <p className="mt-3 text-sm font-semibold text-slate-900">
+          Assessment reasons
+        </p>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
           {assessment.reasonCodes.map((code) => (
             <li key={code}>
@@ -255,6 +304,51 @@ export default function NeedGapCard({
             <strong>What&apos;s missing:</strong> {missingItems.join("; ")}.
           </p>
         ) : null}
+      </div>
+
+      <div className="mt-5">
+        <h3 className={subHeadingClass}>Evidence behind this assessment</h3>
+        <p className="mt-1 text-sm text-slate-700">
+          Attribution for the reported quantities and documented response above.
+          Open a source record to inspect its publisher, dates, and reliability
+          classification.
+        </p>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
+          {need.attribution.sourceIds.map((sourceId) => {
+            const source = sourcesById.get(sourceId);
+            return (
+              <li key={sourceId}>
+                {source ? (
+                  <>
+                    Source:{" "}
+                    <Link
+                      to={`/sources#source-${sourceId}`}
+                      aria-label={`${source.name} source record`}
+                      className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-900"
+                    >
+                      {source.name}
+                    </Link>{" "}
+                    · Published {formatDate(need.attribution.publishedAt)} ·
+                    Retrieved {formatDate(need.attribution.retrievedAt)} ·
+                    Reviewed {formatDate(need.attribution.reviewedAt)}
+                  </>
+                ) : (
+                  <>
+                    Source: {sourceId} (source record not in this dataset) ·
+                    Published {formatDate(need.attribution.publishedAt)} ·
+                    Retrieved {formatDate(need.attribution.retrievedAt)} ·
+                    Reviewed {formatDate(need.attribution.reviewedAt)}
+                  </>
+                )}
+              </li>
+            );
+          })}
+          <li>
+            Attribution confidence is{" "}
+            {confidenceText(need.attribution.confidence)}; freshness is{" "}
+            {freshnessLabel(freshness).toLowerCase()}.
+          </li>
+        </ul>
       </div>
 
       <div className="mt-5">
@@ -313,12 +407,7 @@ export default function NeedGapCard({
         )}
       </div>
 
-      <FundingPanel view={view} />
-
-      <p className="mt-4 text-sm text-slate-600">
-        Source: {sourceNames} · Published{" "}
-        {formatDate(need.attribution.publishedAt)}
-      </p>
+      <FundingPanel view={view} sourcesById={sourcesById} />
     </article>
   );
 }

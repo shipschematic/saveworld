@@ -108,6 +108,70 @@ describe("opportunity gap evidence (spec §4.8)", () => {
     expect(result.status).toBe("sufficient-evidence");
   });
 
+  it("absent unmet record is insufficient evidence even when coverage is none-documented (ticket 27)", () => {
+    // No gap may be inferred from an absent record: unknown unmet stays
+    // null (never coerced to zero) and never becomes under-addressed,
+    // however the coverage dimension reads.
+    const result = assessOpportunityGap(
+      need({
+        reportedUnmetRequirement: {
+          value: null,
+          unit: null,
+          status: "unknown",
+          confidence: "medium",
+        },
+        documentedResponse: {
+          coverageStatus: "none-documented",
+          description: "No documented response",
+          organizationIds: [],
+          confidence: "medium",
+        },
+      })
+    );
+    expect(result.status).toBe("insufficient-evidence");
+    expect(result.status).not.toBe("under-addressed");
+    expect(result.evidence.unmetValue).toBeNull();
+    expect(result.evidence.hasDocumentedUnmetRequirement).toBe(false);
+    expect(result.reasonCodes).toContain("unmet-requirement-unknown");
+  });
+
+  it("reported scale alone never becomes a gap when unmet is unknown (ticket 27)", () => {
+    const result = assessOpportunityGap(
+      need({
+        reportedQuantity: {
+          value: 1000,
+          unit: "people",
+          status: "estimated",
+          confidence: "medium",
+        },
+        reportedUnmetRequirement: {
+          value: null,
+          unit: null,
+          status: "unknown",
+          confidence: "medium",
+        },
+      })
+    );
+    expect(result.status).toBe("insufficient-evidence");
+    expect(result.evidence.unmetValue).toBeNull();
+  });
+
+  it("exposes no composite or ranking field of any name (ticket 27)", () => {
+    const result = assessOpportunityGap(need());
+    const keys = [...Object.keys(result), ...Object.keys(result.evidence)].map(
+      (k) => k.toLowerCase()
+    );
+    for (const forbidden of [
+      "score",
+      "composite",
+      "rank",
+      "ranking",
+      "severityscore",
+    ]) {
+      expect(keys.some((k) => k.includes(forbidden))).toBe(false);
+    }
+  });
+
   it("substantial documented response is not under-addressed", () => {
     const result = assessOpportunityGap(
       need({

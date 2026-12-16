@@ -31,6 +31,7 @@ function renderPage(dataset: DomainDataset = sampleDataset, route = "/needs") {
           path="/opportunities"
           element={<div>opportunities placeholder</div>}
         />
+        <Route path="/sources" element={<div>sources placeholder</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -169,7 +170,11 @@ describe("opportunity gap discovery — seed honesty (ticket 06)", () => {
     expect(
       within(sudanFood).getByText(/assessment last updated:/i)
     ).toBeInTheDocument();
-    expect(within(sudanFood).getByText(/10 June 2026/)).toBeInTheDocument();
+    // Reviewed date appears in both the dimension list (ticket 06) and
+    // the evidence-attribution list (ticket 27).
+    expect(
+      within(sudanFood).getAllByText(/10 June 2026/).length
+    ).toBeGreaterThanOrEqual(1);
     // Unknown scale/unmet is shown as unknown, never as zero.
     expect(
       within(sudanFood).getAllByText(/unknown — not reliably reported/i).length
@@ -258,11 +263,14 @@ describe("opportunity gap discovery — seed honesty (ticket 06)", () => {
         })
         .getAttribute("href")
     ).toBe("/crises/sudan-conflict");
+    const wfpLinks = within(sudanFood).getAllByRole("link", {
+      name: /world food programme/i,
+    });
     expect(
-      within(sudanFood)
-        .getByRole("link", { name: /world food programme/i })
-        .getAttribute("href")
-    ).toBe("/organizations/world-food-programme");
+      wfpLinks.filter(
+        (l) => l.getAttribute("href") === "/organizations/world-food-programme"
+      )
+    ).toHaveLength(1);
     expect(
       within(sudanFood)
         .getByRole("link", { name: /opportunities for this crisis/i })
@@ -271,7 +279,7 @@ describe("opportunity gap discovery — seed honesty (ticket 06)", () => {
 
     const ukraine = cardFor(/shelter and housing.*ukraine/i);
     expect(
-      within(ukraine).getByRole("link", { name: /unhcr/i }).getAttribute("href")
+      within(ukraine).getByRole("link", { name: "UNHCR" }).getAttribute("href")
     ).toBe("/organizations/unhcr");
   });
 
@@ -469,6 +477,154 @@ describe("needs shareable state (ticket 33)", () => {
   it("distinguishes no records in dataset from zero matching filters", () => {
     renderPage({ ...sampleDataset, needs: [] });
     expect(screen.getByText(/No needs in this dataset/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/No needs match the selected filters/i)
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("evidence separation — reported vs derived gap (ticket 27)", () => {
+  it("every seed card separates directly reported evidence from the derived assessment and labels the information gap", () => {
+    renderPage();
+    for (const heading of [
+      /food and nutrition.*sudan/i,
+      /shelter and housing.*sudan/i,
+      /shelter and housing.*ukraine/i,
+      /healthcare.*gaza/i,
+      /shelter and housing.*myanmar/i,
+    ]) {
+      const card = cardFor(heading);
+      expect(
+        within(card).getByText(/directly reported evidence/i)
+      ).toBeInTheDocument();
+      expect(
+        within(card).getByText(/derived opportunity gap assessment/i)
+      ).toBeInTheDocument();
+      // Seed evidence is unknown/low-confidence everywhere: an
+      // information gap on every card, never a documented shortage.
+      expect(
+        within(card).getByText(/^Information gap — insufficient evidence$/i)
+      ).toBeInTheDocument();
+      expect(
+        within(card).queryByText(/^Documented shortage$/i)
+      ).not.toBeInTheDocument();
+      expect(
+        within(card).getByText(/unknown means not reliably reported/i)
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("makes linked evidence behind the assessment inspectable from the card", () => {
+    renderPage();
+    const sudanFood = cardFor(/food and nutrition.*sudan/i);
+    expect(
+      within(sudanFood).getByText(/evidence behind this assessment/i)
+    ).toBeInTheDocument();
+    const sourceLinks = within(sudanFood)
+      .getAllByRole("link")
+      .filter((l) => (l.getAttribute("href") ?? "").includes("/sources#"));
+    expect(sourceLinks.length).toBeGreaterThanOrEqual(1);
+    expect(sourceLinks[0].getAttribute("href")).toBe("/sources#source-src-wfp");
+    // Attribution dates preserved inspectably, not only published date.
+    expect(
+      within(sudanFood).getByText(/Published 1 May 2026/i)
+    ).toBeInTheDocument();
+    expect(
+      within(sudanFood).getByText(/Retrieved 10 June 2026/i)
+    ).toBeInTheDocument();
+    expect(
+      within(sudanFood).getByText(/Reviewed 10 June 2026/i)
+    ).toBeInTheDocument();
+  });
+
+  it("labels a qualifying synthetic need as a derived documented shortage, not an information gap", () => {
+    renderPage(syntheticDataset());
+    const sudanFood = cardFor(/food and nutrition.*sudan/i);
+    expect(
+      within(sudanFood).getByText(/^Documented shortage$/i)
+    ).toBeInTheDocument();
+    expect(
+      within(sudanFood).getByText(/not itself directly reported/i)
+    ).toBeInTheDocument();
+    expect(
+      within(sudanFood).queryByText(
+        /^Information gap — insufficient evidence$/i
+      )
+    ).not.toBeInTheDocument();
+    // The directly reported quantities remain separately visible.
+    expect(within(sudanFood).getByText(/500 people/)).toBeInTheDocument();
+  });
+
+  it("keeps documented unmet with unknown coverage an information gap, never a documented shortage", () => {
+    renderPage(syntheticDataset());
+    const gaza = cardFor(/healthcare.*gaza/i);
+    expect(
+      within(gaza).getByText(/^Information gap — insufficient evidence$/i)
+    ).toBeInTheDocument();
+    expect(
+      within(gaza).queryByText(/^Documented shortage$/i)
+    ).not.toBeInTheDocument();
+    expect(within(gaza).getByText(/200 people/)).toBeInTheDocument();
+    expect(within(gaza).getByText(/coverage-unknown/)).toBeInTheDocument();
+  });
+
+  it("labels sufficient evidence as no documented shortage on the documented evidence", () => {
+    renderPage(syntheticDataset());
+    const ukraine = cardFor(/shelter and housing.*ukraine/i);
+    expect(
+      within(ukraine).getByText(
+        /^No documented shortage on the documented evidence$/i
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(ukraine).queryByText(/^Information gap — insufficient evidence$/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("labels the funding comparison as derived from the reported figures", () => {
+    renderPage(syntheticDataset());
+    const sudanFood = cardFor(/food and nutrition.*sudan/i);
+    expect(
+      within(sudanFood).getByText(/derived comparison/i)
+    ).toBeInTheDocument();
+  });
+
+  it("shows a missing source record verbatim without inventing a link", () => {
+    const clone = JSON.parse(JSON.stringify(sampleDataset)) as DomainDataset;
+    const sudanFood = clone.needs.find((n) => n.id === "need-sudan-food");
+    if (!sudanFood) throw new Error("seed need-sudan-food missing");
+    sudanFood.attribution = {
+      ...sudanFood.attribution,
+      sourceIds: ["src-not-in-dataset"],
+    };
+    const dataset = domainDatasetSchema.parse(clone) as DomainDataset;
+    renderPage(dataset);
+    const card = cardFor(/food and nutrition.*sudan/i);
+    expect(within(card).getByText(/src-not-in-dataset/)).toBeInTheDocument();
+    expect(
+      within(card).getByText(/source record not in this dataset/i)
+    ).toBeInTheDocument();
+    const badLinks = within(card)
+      .getAllByRole("link")
+      .filter((l) =>
+        (l.getAttribute("href") ?? "").includes("src-not-in-dataset")
+      );
+    expect(badLinks).toHaveLength(0);
+  });
+
+  it("does not claim no needs in dataset when needs exist only for unpublished crises", () => {
+    const clone = JSON.parse(JSON.stringify(sampleDataset)) as DomainDataset;
+    for (const crisis of clone.crises) crisis.publicationStatus = "draft";
+    const dataset = domainDatasetSchema.parse(clone) as DomainDataset;
+    renderPage(dataset);
+    expect(
+      screen.getByText(/No needs are shown for a published crisis/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        /No needs in this dataset\. This dataset contains no needs/i
+      )
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText(/No needs match the selected filters/i)
     ).not.toBeInTheDocument();
