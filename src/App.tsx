@@ -7,6 +7,9 @@ import { LoadingState } from "./components/states/States";
 const HomePage = lazy(() => import("./pages/HomePage"));
 const ExplorePage = lazy(() => import("./pages/ExplorePage"));
 const CrisesPage = lazy(() => import("./pages/CrisesPage"));
+const CrisisProfilePage = lazy(
+  () => import("./pages/crisis-profile/CrisisProfilePage")
+);
 const OrganizationsPage = lazy(() => import("./pages/OrganizationsPage"));
 const OrganizationProfilePage = lazy(
   () => import("./pages/organizations/OrganizationProfilePage")
@@ -32,6 +35,7 @@ function RoutedContent() {
           <Route path="/" element={<HomePage />} />
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/crises" element={<CrisesPage />} />
+          <Route path="/crises/:slug" element={<CrisisProfilePage />} />
           <Route path="/organizations" element={<OrganizationsPage />} />
           <Route
             path="/organizations/:slug"
