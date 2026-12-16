@@ -36,20 +36,14 @@ test("skip link is first focusable element and targets main", async ({
   await expect(page.locator("#main-content")).toBeFocused();
 });
 
-test("search entry point navigates to honest empty search page", async ({
+test("search entry point navigates to results page with query", async ({
   page,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("searchbox", { name: /search/i })
-    .fill("volunteer translator");
+  await page.getByRole("searchbox", { name: /search/i }).fill("sudan");
   await page.getByRole("button", { name: /^search$/i }).click();
-  await expect(page).toHaveURL(/\/search\?q=volunteer%20translator$/);
-  await expect(
-    page.getByRole("heading", {
-      name: /no results for .volunteer translator./i,
-    })
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/search\?q=sudan$/);
+  await expect(page.getByText(/results for .sudan./i)).toBeVisible();
 });
 
 test("direct route loads on refresh", async ({ page }) => {
