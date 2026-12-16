@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Crisis } from "../../domain/index";
@@ -9,8 +9,17 @@ import {
   severityMarkerScale,
   type MarkerGeometryKind,
 } from "./marker-encoding";
+import {
+  ATMOSPHERE_SCALE,
+  GLOBE_FIT_RADIUS,
+  GLOBE_RADIUS,
+  cameraDistanceForGlobe,
+  graticulePositions,
+  initialGlobeRotationY,
+} from "./globe-framing";
 
-const GLOBE_RADIUS = 1.6;
+const GLOBE_CAMERA_FOV = 40;
+const GLOBE_AXIS_TILT = 0.32;
 
 interface GlobeCanvasProps {
   crises: readonly Crisis[];
@@ -83,7 +92,7 @@ function CrisisMarker({
   const encoding = CATEGORY_MARKER_ENCODING[crisis.category];
   const statusCue = STATUS_MARKER_CUES[crisis.status];
   const size =
-    0.06 * severityMarkerScale(crisis.severity.level) * (isSelected ? 1.5 : 1);
+    0.07 * severityMarkerScale(crisis.severity.level) * (isSelected ? 1.5 : 1);
 
   return (
     <group
@@ -144,11 +153,13 @@ function CrisisMarker({
  * without running a continuous animation loop.
  */
 function GlobeControls({
-  groupRef,
+  tiltRef,
+  spinRef,
   draggingRef,
   onContextLost,
 }: {
-  groupRef: React.RefObject<THREE.Group | null>;
+  tiltRef: React.RefObject<THREE.Group | null>;
+  spinRef: React.RefObject<THREE.Group | null>;
   draggingRef: React.RefObject<boolean>;
   onContextLost?: () => void;
 }) {
@@ -167,14 +178,14 @@ function GlobeControls({
       element.setPointerCapture?.(event.pointerId);
     };
     const onPointerMove = (event: PointerEvent) => {
-      if (!draggingRef.current || !groupRef.current) return;
+      if (!draggingRef.current || !spinRef.current || !tiltRef.current) return;
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
       lastX = event.clientX;
       lastY = event.clientY;
-      groupRef.current.rotation.y += dx * 0.005;
-      groupRef.current.rotation.x = THREE.MathUtils.clamp(
-        groupRef.current.rotation.x + dy * 0.005,
+      spinRef.current.rotation.y += dx * 0.005;
+      tiltRef.current.rotation.x = THREE.MathUtils.clamp(
+        tiltRef.current.rotation.x + dy * 0.005,
         -1.1,
         1.1
       );
@@ -200,7 +211,44 @@ function GlobeControls({
       element.removeEventListener("webglcontextlost", onContextLostEvent);
       document.body.style.cursor = "";
     };
-  }, [gl, groupRef, draggingRef, invalidate, onContextLost]);
+  }, [gl, spinRef, tiltRef, draggingRef, invalidate, onContextLost]);
+
+  return null;
+}
+
+/**
+ * Frames the complete sphere (including atmosphere) inside the live
+ * container: distance derives from the vertical fov and the current
+ * aspect, so desktop, tablet and mobile all show the whole globe
+ * (ticket 34, ISSUE-007 — the old fixed distance cropped it).
+ */
+function GlobeCameraRig() {
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
+  const invalidate = useThree((state) => state.invalidate);
+
+  useEffect(() => {
+    const perspectiveCamera = camera as THREE.PerspectiveCamera;
+    if (
+      !perspectiveCamera ||
+      typeof perspectiveCamera.updateProjectionMatrix !== "function"
+    ) {
+      return;
+    }
+    perspectiveCamera.fov = GLOBE_CAMERA_FOV;
+    perspectiveCamera.position.set(
+      0,
+      0,
+      cameraDistanceForGlobe({
+        radius: GLOBE_FIT_RADIUS,
+        fovDegrees: GLOBE_CAMERA_FOV,
+        aspect: size.width / size.height,
+      })
+    );
+    perspectiveCamera.lookAt(0, 0, 0);
+    perspectiveCamera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, invalidate, size.height, size.width]);
 
   return null;
 }
@@ -212,13 +260,53 @@ function GlobeScene({
   onSelect,
   onContextLost,
 }: Omit<GlobeCanvasProps, "reducedMotion">) {
-  const groupRef = useRef<THREE.Group>(null);
+  const tiltRef = useRef<THREE.Group>(null);
+  const spinRef = useRef<THREE.Group>(null);
   const draggingRef = useRef(false);
   const invalidate = useThree((state) => state.invalidate);
 
+  // First-impression yaw (ticket 34): centred once, on mount only, on
+  // the located crises (selected crisis preferred, ticket 32). Later
+  // filter/selection changes never re-snap the globe or fight a drag.
+  const initialYawRef = useRef<number | null>(null);
+  if (initialYawRef.current === null) {
+    const selectedLongitude = selectedCrisisId
+      ? crises.find((crisis) => crisis.id === selectedCrisisId)?.location
+          ?.longitude
+      : undefined;
+    initialYawRef.current = initialGlobeRotationY(
+      crises
+        .map((crisis) => crisis.location?.longitude)
+        .filter((longitude): longitude is number => longitude !== undefined),
+      selectedLongitude
+    );
+  }
+  const setSpinGroup = useCallback((group: THREE.Group | null) => {
+    spinRef.current = group;
+    if (group && initialYawRef.current !== null) {
+      group.rotation.y = initialYawRef.current;
+    }
+  }, []);
+
+  const graticuleGeometry = useMemo(() => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(graticulePositions(GLOBE_RADIUS), 3)
+    );
+    return geometry;
+  }, []);
+
+  // Imperative geometry is not disposed by R3F's JSX teardown.
+  useEffect(() => {
+    return () => {
+      graticuleGeometry.dispose();
+    };
+  }, [graticuleGeometry]);
+
   useFrame((_, delta) => {
-    if (autoRotate && !draggingRef.current && groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.07;
+    if (autoRotate && !draggingRef.current && spinRef.current) {
+      spinRef.current.rotation.y += delta * 0.07;
     }
   });
 
@@ -233,55 +321,55 @@ function GlobeScene({
       <ambientLight intensity={0.85} />
       <directionalLight position={[5, 3, 5]} intensity={1.4} />
       <GlobeControls
-        groupRef={groupRef}
+        tiltRef={tiltRef}
+        spinRef={spinRef}
         draggingRef={draggingRef}
         onContextLost={onContextLost}
       />
-      <group ref={groupRef}>
-        {/* Stylised sphere + graticule wireframe: indicative position only.
-            The operational map (later ticket) owns geographic truth. */}
-        {/* Sphere swallows clicks so far-side markers cannot be activated
+      <GlobeCameraRig />
+      <group ref={tiltRef} rotation={[GLOBE_AXIS_TILT, 0, 0]}>
+        <group ref={setSpinGroup}>
+          {/* Stylised sphere + latitude/longitude graticule: indicative
+            position only. The operational map owns geographic truth.
+            The graticule reads as geography, unlike the old wireframe
+            triangulation (ticket 34, ISSUE-007). */}
+          {/* Sphere swallows clicks so far-side markers cannot be activated
             through the globe; markers only receive events when in front. */}
-        <mesh
-          onClick={(event) => {
-            event.stopPropagation();
-          }}
-        >
-          <sphereGeometry args={[GLOBE_RADIUS, 48, 32]} />
-          <meshStandardMaterial
-            color="#0e3a4d"
-            roughness={0.85}
-            metalness={0.1}
-          />
-        </mesh>
-        <mesh raycast={() => null}>
-          <sphereGeometry args={[GLOBE_RADIUS + 0.002, 24, 16]} />
-          <meshBasicMaterial
-            color="#7dd3fc"
-            wireframe
-            transparent
-            opacity={0.14}
-          />
-        </mesh>
-        {/* Atmosphere halo */}
-        <mesh scale={1.18} raycast={() => null}>
-          <sphereGeometry args={[GLOBE_RADIUS, 32, 24]} />
-          <meshBasicMaterial
-            color="#38bdf8"
-            transparent
-            opacity={0.1}
-            side={THREE.BackSide}
-            depthWrite={false}
-          />
-        </mesh>
-        {crises.map((crisis) => (
-          <CrisisMarker
-            key={crisis.id}
-            crisis={crisis}
-            isSelected={crisis.id === selectedCrisisId}
-            onSelect={onSelect}
-          />
-        ))}
+          <mesh
+            onClick={(event) => {
+              event.stopPropagation();
+            }}
+          >
+            <sphereGeometry args={[GLOBE_RADIUS, 48, 32]} />
+            <meshStandardMaterial
+              color="#0e3a4d"
+              roughness={0.85}
+              metalness={0.1}
+            />
+          </mesh>
+          <lineSegments geometry={graticuleGeometry} raycast={() => null}>
+            <lineBasicMaterial color="#7dd3fc" transparent opacity={0.32} />
+          </lineSegments>
+          {/* Atmosphere halo (restrained; included in the fit radius) */}
+          <mesh scale={ATMOSPHERE_SCALE} raycast={() => null}>
+            <sphereGeometry args={[GLOBE_RADIUS, 32, 24]} />
+            <meshBasicMaterial
+              color="#38bdf8"
+              transparent
+              opacity={0.08}
+              side={THREE.BackSide}
+              depthWrite={false}
+            />
+          </mesh>
+          {crises.map((crisis) => (
+            <CrisisMarker
+              key={crisis.id}
+              crisis={crisis}
+              isSelected={crisis.id === selectedCrisisId}
+              onSelect={onSelect}
+            />
+          ))}
+        </group>
       </group>
     </>
   );
@@ -297,7 +385,7 @@ export default function GlobeCanvas(props: GlobeCanvasProps) {
   return (
     <Canvas
       dpr={[1, 1.75]}
-      camera={{ position: [0, 0.5, 4.2], fov: 40 }}
+      camera={{ position: [0, 0, 6], fov: GLOBE_CAMERA_FOV }}
       frameloop={props.reducedMotion ? "demand" : "always"}
       performance={{ min: 0.5 }}
       gl={{ antialias: true, alpha: true }}

@@ -24,6 +24,20 @@ test.describe("explore globe", () => {
     ).toBeVisible();
     await expect(page.getByText(/3D globe unavailable/i)).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
+    // Ticket 34: the WebGL-disabled fallback stays fully equivalent —
+    // every crisis is reachable as a text button, and no globe-only
+    // legend is presented as if the globe were visible.
+    await expect(page.getByText(/Graticule lines are latitude/i)).toHaveCount(
+      0
+    );
+    for (const name of [
+      /Sudan conflict/i,
+      /Ukraine war/i,
+      /Gaza humanitarian emergency/i,
+      /Myanmar earthquake 2025/i,
+    ]) {
+      await expect(page.getByRole("button", { name })).toBeVisible();
+    }
 
     await page.getByRole("button", { name: /Sudan conflict/i }).click();
     await expect(page).toHaveURL(/[?&]crisis=sudan-conflict/);
@@ -82,4 +96,154 @@ test.describe("explore globe", () => {
       page.getByRole("region", { name: /Crisis preview: Myanmar/i })
     ).toBeVisible();
   });
+
+  // Ticket 34 primary seam (ISSUE-007): the default globe view must
+  // show the complete sphere with crisis markers visible, at desktop,
+  // tablet and mobile widths. Pixel evidence comes from a real canvas
+  // screenshot decoded in-page: the sphere's bounding box must clear
+  // every edge (not cropped) and front-facing marker colours must be
+  // present (not hidden on the far hemisphere). Reduced motion makes
+  // the initial framing static and deterministic for the screenshot.
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`complete sphere with visible markers at ${viewport.width}×${viewport.height} (reduced motion)`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize(viewport);
+      await page.goto("/explore");
+
+      const canvas = page.locator("canvas").first();
+      await expect(canvas).toBeVisible({ timeout: 15000 });
+      await expect(
+        page.getByText(/Graticule lines are latitude/i)
+      ).toBeVisible();
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(viewport.width);
+
+      // Screenshot the globe container (role="img"), not the canvas
+      // element: mobile overlay scrollbars can enter a canvas-element
+      // clip at the right edge and fake a cropped sphere.
+      const globe = page.getByRole("img", { name: /Stylised 3D globe/i });
+      await expect(globe).toBeVisible();
+      const screenshot = await globe.screenshot();
+      const analysis = await page.evaluate(
+        async ({ image }) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${image}`;
+          await img.decode();
+          const offscreen = document.createElement("canvas");
+          offscreen.width = img.naturalWidth;
+          offscreen.height = img.naturalHeight;
+          const ctx = offscreen.getContext("2d");
+          if (!ctx) throw new Error("2d context unavailable");
+          ctx.drawImage(img, 0, 0);
+          const { width, height } = offscreen;
+          const data = ctx.getImageData(0, 0, width, height).data;
+
+          // Mobile overlay scrollbars can enter the clip at the right
+          // edge as a neutral-grey strip; exclude that strip from the
+          // framing evidence (a cropped sphere would still reach it).
+          let contentRight = width;
+          stripScan: for (let x = width - 1; x >= width * 0.9; x -= 1) {
+            let grey = 0;
+            let total = 0;
+            for (let y = 0; y < height; y += 8) {
+              const i = (y * width + x) * 4;
+              total += 1;
+              const r = data[i] ?? 0;
+              const g = data[i + 1] ?? 0;
+              const b = data[i + 2] ?? 0;
+              if (
+                Math.abs(r - g) < 12 &&
+                Math.abs(g - b) < 18 &&
+                r > 90 &&
+                r < 180
+              ) {
+                grey += 1;
+              }
+            }
+            if (grey / total > 0.8) {
+              contentRight = x;
+            } else {
+              break stripScan;
+            }
+          }
+
+          // Category colours present among the sample crises
+          // (conflict red, natural-disaster orange) — markers render
+          // with emissive material, so allow shading tolerance.
+          const markerColors: Array<[number, number, number]> = [
+            [0xf8, 0x71, 0x71],
+            [0xfb, 0x92, 0x3c],
+          ];
+          let minX = width;
+          let maxX = -1;
+          let minY = height;
+          let maxY = -1;
+          let markerPixels = 0;
+          const step = 2;
+          // Element screenshots are composited opaque over the
+          // slate-950 container, so "globe" pixels are those far
+          // from the container background rgb(2, 6, 23).
+          for (let y = 0; y < height; y += step) {
+            for (let x = 0; x < contentRight; x += step) {
+              const i = (y * width + x) * 4;
+              const r = data[i] ?? 0;
+              const g = data[i + 1] ?? 0;
+              const b = data[i + 2] ?? 0;
+              const bgDistanceSquared =
+                (r - 2) * (r - 2) + (g - 6) * (g - 6) + (b - 23) * (b - 23);
+              if (bgDistanceSquared < 30 * 30) continue;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+              const nearMarker = markerColors.some(
+                ([mr, mg, mb]) =>
+                  Math.abs(r - mr) < 70 &&
+                  Math.abs(g - mg) < 70 &&
+                  Math.abs(b - mb) < 70
+              );
+              if (nearMarker) markerPixels += 1;
+            }
+          }
+          return {
+            width,
+            contentRight,
+            height,
+            minX,
+            maxX,
+            minY,
+            maxY,
+            markerPixels,
+          };
+        },
+        { image: screenshot.toString("base64") }
+      );
+
+      expect(analysis.maxX).toBeGreaterThan(-1);
+      const topMargin = analysis.minY / analysis.height;
+      const bottomMargin = 1 - analysis.maxY / analysis.height;
+      const leftMargin = analysis.minX / analysis.contentRight;
+      const rightMargin = 1 - analysis.maxX / analysis.contentRight;
+      // Complete sphere: clear of every canvas edge (ISSUE-007 crop).
+      expect(topMargin).toBeGreaterThan(0.02);
+      expect(bottomMargin).toBeGreaterThan(0.02);
+      expect(leftMargin).toBeGreaterThan(0.02);
+      expect(rightMargin).toBeGreaterThan(0.02);
+      // The sphere is the first impression: it fills most of the frame.
+      const heightFraction = (analysis.maxY - analysis.minY) / analysis.height;
+      expect(heightFraction).toBeGreaterThan(0.55);
+      expect(heightFraction).toBeLessThan(0.96);
+      // Front-facing markers in the default view (step-2 sampling).
+      expect(analysis.markerPixels).toBeGreaterThan(20);
+    });
+  }
 });

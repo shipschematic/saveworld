@@ -128,28 +128,36 @@ export default function GlobeSection({
       </div>
 
       {renderGlobe ? (
-        <div
-          role="img"
-          aria-label="Stylised 3D globe with crisis markers. Markers differ by shape, cue and size; every crisis is also available as a button in the list below. Globe positions are approximate and indicative only."
-          className="mt-3 h-80 cursor-grab bg-slate-950 sm:h-96 lg:h-[28rem]"
-        >
-          <GlobeErrorBoundary resetKey={resetKey} onRetry={handleRetry}>
-            <Suspense
-              fallback={
-                <LoadingState label="Loading 3D globe — the crisis list below is available now" />
-              }
-            >
-              <GlobeCanvas
-                crises={crises}
-                selectedCrisisId={selectedCrisisId}
-                autoRotate={!reducedMotion}
-                reducedMotion={reducedMotion}
-                onSelect={onSelect}
-                onContextLost={handleContextLost}
-              />
-            </Suspense>
-          </GlobeErrorBoundary>
-        </div>
+        <>
+          <div
+            role="img"
+            aria-label="Stylised 3D globe with crisis markers. Markers differ by shape, cue and size; every crisis is also available as a button in the list below. Globe positions are approximate and indicative only."
+            className="mt-3 h-80 cursor-grab bg-slate-950 sm:h-96 lg:h-[28rem]"
+          >
+            <GlobeErrorBoundary resetKey={resetKey} onRetry={handleRetry}>
+              <Suspense
+                fallback={
+                  <LoadingState label="Loading 3D globe — the crisis list below is available now" />
+                }
+              >
+                <GlobeCanvas
+                  crises={crises}
+                  selectedCrisisId={selectedCrisisId}
+                  autoRotate={!reducedMotion}
+                  reducedMotion={reducedMotion}
+                  onSelect={onSelect}
+                  onContextLost={handleContextLost}
+                />
+              </Suspense>
+            </GlobeErrorBoundary>
+          </div>
+          <p className="mt-2 text-sm text-slate-700">
+            Graticule lines are latitude and longitude guides. Marker shape
+            shows crisis category, a ring, spike or flat ring shows status, and
+            marker size shows severity — the same encoding as the crisis list
+            below. Marker positions are approximate.
+          </p>
+        </>
       ) : null}
       {failed ? (
         <div className="mt-3">
