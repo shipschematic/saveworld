@@ -21,7 +21,9 @@ test("API failure shows error state, no stale sample content", async ({
 
   // No stale-as-live content: no crisis names, no sample banner claim.
   await expect(page.getByRole("heading", { name: /sudan/i })).toHaveCount(0);
-  await expect(page.getByText(/sample data/i)).toHaveCount(0);
+  await expect(
+    page.getByText(/illustrative only, not live crisis information/i)
+  ).toHaveCount(0);
 
   // Retry is offered and stays in the error state while the API is down.
   await page.getByRole("button", { name: /try again/i }).click();
