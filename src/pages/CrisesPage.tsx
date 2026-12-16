@@ -1,6 +1,8 @@
 import { Suspense, lazy, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  crisisDiscoveryHref,
+  crisisProfileHref,
   getAttributionFreshness,
   resolveReferenceInstant,
   resolveSelectedCrisis,
@@ -57,6 +59,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
   const {
     discoveryState,
     selectedState,
+    currentSearchParams,
     setSearchQuery,
     toggleCategory,
     toggleStatus,
@@ -316,10 +319,16 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
           </dl>
           <div className="mt-4 flex flex-wrap gap-3">
             <Link
-              to={`/crises/${selectedCrisis.slug}`}
+              to={crisisProfileHref(selectedCrisis.slug, currentSearchParams)}
               className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
             >
               View crisis profile
+            </Link>
+            <Link
+              to={crisisDiscoveryHref("/explore", currentSearchParams)}
+              className="inline-flex min-h-11 items-center rounded-md bg-white px-4 py-2 font-semibold text-teal-900 ring-1 ring-teal-800 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            >
+              Explore on the globe
             </Link>
             <button
               type="button"
@@ -380,6 +389,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
                   crisis={crisis}
                   sourceNames={sourceNamesFor(crisis)}
                   now={nowValue}
+                  discoveryParams={currentSearchParams}
                   selected={selectedCrisis?.id === crisis.id}
                   hasOpenOpportunity={crisisHasOpenOpportunity(
                     crisis.id,

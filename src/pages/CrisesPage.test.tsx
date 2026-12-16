@@ -152,14 +152,14 @@ describe("crisis directory (ticket 04)", () => {
       within(cardFor(/Sudan conflict/i))
         .getByRole("link", { name: /Sudan conflict.*profile|View.*Sudan/i })
         .getAttribute("href")
-    ).toBe("/crises/sudan-conflict");
+    ).toBe("/crises/sudan-conflict?crisis=sudan-conflict");
     expect(
       within(cardFor(/Myanmar/i))
         .getByRole("link", {
           name: /Myanmar.*profile|View.*Myanmar/i,
         })
         .getAttribute("href")
-    ).toBe("/crises/myanmar-earthquake-2025");
+    ).toBe("/crises/myanmar-earthquake-2025?crisis=myanmar-earthquake-2025");
   });
 
   it("filters by search text, category, status and region", async () => {
@@ -253,7 +253,28 @@ describe("crisis directory (ticket 04)", () => {
     expect(within(preview).getByText(/Sudan conflict/)).toBeInTheDocument();
     expect(
       within(preview).getByRole("link", { name: /view.*profile/i })
-    ).toHaveAttribute("href", "/crises/sudan-conflict");
+    ).toHaveAttribute("href", "/crises/sudan-conflict?crisis=sudan-conflict");
+  });
+
+  it("carries selection and filters to the profile and globe, and seeds card profiles (ticket 32)", () => {
+    renderPage(
+      "/crises?q=ukraine&category=conflict&status=ongoing&region=europe&crisis=ukraine-war"
+    );
+    const carried =
+      "q=ukraine&category=conflict&status=ongoing&region=europe&crisis=ukraine-war";
+    const preview = screen.getByRole("region", { name: /selected crisis/i });
+    expect(
+      within(preview).getByRole("link", { name: /view.*profile/i })
+    ).toHaveAttribute("href", `/crises/ukraine-war?${carried}`);
+    expect(
+      screen.getByRole("link", { name: /explore.*globe|globe.*explore/i })
+    ).toHaveAttribute("href", `/explore?${carried}`);
+    const ukraine = cardFor(/Ukraine war/i);
+    expect(
+      within(ukraine)
+        .getByRole("link", { name: /Ukraine war.*profile|View.*Ukraine/i })
+        .getAttribute("href")
+    ).toBe(`/crises/ukraine-war?${carried}`);
   });
 
   it("selecting on the map syncs the directory preview", async () => {

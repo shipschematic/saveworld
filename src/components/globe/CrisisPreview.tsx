@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import {
+  crisisDiscoveryHref,
+  crisisProfileHref,
   getAttributionFreshness,
   type Crisis,
   type ReferenceInstantInput,
@@ -16,6 +18,8 @@ interface CrisisPreviewProps {
   sourcesById: ReadonlyMap<string, Source>;
   /** Unified reference instant freshness is assessed against; defaults to the real current instant. */
   now?: ReferenceInstantInput;
+  /** Current shared discovery URL params (ticket 32 continuity): onward links carry selection and filters. */
+  discoveryParams?: URLSearchParams;
 }
 
 export function formatReviewDate(isoDateTime: string): string {
@@ -39,7 +43,9 @@ export default function CrisisPreview({
   crisis,
   sourcesById,
   now,
+  discoveryParams,
 }: CrisisPreviewProps) {
+  const carriedParams = discoveryParams ?? new URLSearchParams();
   if (!crisis) {
     return (
       <EmptyState
@@ -119,12 +125,20 @@ export default function CrisisPreview({
           </p>
         )}
       </div>
-      <p className="mt-5">
+      <p className="mt-5 flex flex-wrap gap-3">
         <Link
           className="inline-block bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-700"
-          to={`/crises/${crisis.slug}`}
+          to={crisisProfileHref(crisis.slug, carriedParams)}
         >
           View {crisis.name} crisis profile
+        </Link>
+        <Link
+          className="inline-block px-4 py-2 font-semibold text-teal-900 underline decoration-2 underline-offset-4 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          to={crisisDiscoveryHref("/crises", carriedParams, {
+            crisisId: crisis.slug,
+          })}
+        >
+          View {crisis.name} on the operational map
         </Link>
       </p>
     </section>

@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { assessOpportunityAccess } from "../../components/opportunities/opportunity-access";
 import {
   assessOpportunityGap,
+  crisisDiscoveryHref,
   getAttributionFreshness,
   getTrustClassification,
   isEligibleDonationDestination,
@@ -184,7 +185,7 @@ export default function CrisisProfilePage({
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
-            to="/crises"
+            to={crisisDiscoveryHref("/crises", searchParams)}
             className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
           >
             Browse crises
@@ -264,7 +265,9 @@ export default function CrisisProfilePage({
         <ol className="flex flex-wrap items-center gap-2 text-base text-slate-700">
           <li>
             <Link
-              to="/crises"
+              to={crisisDiscoveryHref("/crises", searchParams, {
+                crisisId: crisis.slug,
+              })}
               className="font-semibold text-teal-900 underline-offset-4 hover:underline"
             >
               Crises
@@ -276,6 +279,25 @@ export default function CrisisProfilePage({
           </li>
         </ol>
       </nav>
+
+      <p className="mt-4 flex flex-wrap gap-3">
+        <Link
+          to={crisisDiscoveryHref("/crises", searchParams, {
+            crisisId: crisis.slug,
+          })}
+          className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-4 py-2 font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+        >
+          View on the operational map
+        </Link>
+        <Link
+          to={crisisDiscoveryHref("/explore", searchParams, {
+            crisisId: crisis.slug,
+          })}
+          className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-4 py-2 font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+        >
+          Explore on the globe
+        </Link>
+      </p>
 
       {dataset.kind === "sample" ? (
         <p

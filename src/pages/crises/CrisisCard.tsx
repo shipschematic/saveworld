@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { getAttributionFreshness } from "../../domain/index";
+import { crisisProfileHref, getAttributionFreshness } from "../../domain/index";
 import type { Crisis, FreshnessStatus } from "../../domain/index";
 import {
   CATEGORY_LABELS,
@@ -49,6 +49,8 @@ export interface CrisisCardProps {
   selected: boolean;
   hasOpenOpportunity: boolean;
   onToggleSelected: (crisis: Crisis) => void;
+  /** Current shared discovery URL params (ticket 32 continuity): the profile link carries selection and filters. */
+  discoveryParams?: URLSearchParams;
 }
 
 export default function CrisisCard({
@@ -58,6 +60,7 @@ export default function CrisisCard({
   selected,
   hasOpenOpportunity,
   onToggleSelected,
+  discoveryParams,
 }: CrisisCardProps) {
   const freshness = getAttributionFreshness(crisis.attribution, now);
   const stale = freshness === "stale";
@@ -138,7 +141,10 @@ export default function CrisisCard({
           {selected ? "Selected" : "Show on map"}
         </button>
         <Link
-          to={`/crises/${crisis.slug}`}
+          to={crisisProfileHref(
+            crisis.slug,
+            discoveryParams ?? new URLSearchParams()
+          )}
           aria-label={`View crisis profile: ${crisis.name}`}
           className="inline-flex min-h-11 items-center rounded-md px-4 py-2 font-semibold text-teal-900 underline decoration-2 underline-offset-4 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
         >

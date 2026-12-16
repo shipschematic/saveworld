@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
+  crisisDiscoveryHref,
   resolveReferenceInstant,
   resolveSelectedCrisis,
   sampleDataset,
@@ -33,6 +34,7 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
   const {
     discoveryState,
     selectedState,
+    currentSearchParams,
     setSearchQuery,
     toggleCategory,
     toggleStatus,
@@ -84,7 +86,10 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
       <p className="mt-4 max-w-prose text-lg text-slate-700">
         Rotate the globe or use the crisis list to explore current crises. The
         globe is a storytelling surface with approximate positions — the{" "}
-        <Link className="underline" to="/crises">
+        <Link
+          className="underline"
+          to={crisisDiscoveryHref("/crises", currentSearchParams)}
+        >
           crisis directory
         </Link>{" "}
         and operational map are the source for geographic detail.
@@ -174,6 +179,7 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
               crisis={selectedCrisis}
               sourcesById={sourcesById}
               now={referenceInstant}
+              discoveryParams={currentSearchParams}
             />
           </div>
         </>

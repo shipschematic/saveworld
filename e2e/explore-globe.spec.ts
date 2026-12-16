@@ -36,7 +36,7 @@ test.describe("explore globe", () => {
     await expect(page.getByText(/Sample data/i).first()).toBeVisible();
     await expect(
       page.getByRole("link", { name: /View Sudan conflict.*crisis profile/i })
-    ).toHaveAttribute("href", "/crises/sudan-conflict");
+    ).toHaveAttribute("href", "/crises/sudan-conflict?crisis=sudan-conflict");
   });
 
   test("route renders usable list with or without WebGL; list-only toggle removes canvas", async ({

@@ -157,9 +157,15 @@ export function useCrisisDiscoveryState() {
     [setSearchParams]
   );
 
+  const currentSearchParams = useMemo(
+    () => new URLSearchParams(searchParams),
+    [searchParams]
+  );
+
   return {
     discoveryState,
     selectedState,
+    currentSearchParams,
     setSearchQuery,
     toggleCategory,
     toggleStatus,

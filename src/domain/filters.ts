@@ -233,6 +233,59 @@ export function applyCrisisDiscoveryStateToSearchParams(
   return next;
 }
 
+export interface CrisisDiscoveryHrefOptions {
+  /**
+   * Selection to write into the href: omitted preserves the source
+   * selection, a string replaces it, `null` drops it.
+   */
+  crisisId?: string | null;
+}
+
+/**
+ * Build an href to another discovery surface (globe, operational map,
+ * directory, profile) carrying the shared ticket-31 discovery state --
+ * keyword, category/status/region filters, open/under-addressed
+ * narrowing and the `crisis` selection -- canonicalised through the same
+ * state model, so invalid values and unrelated params are dropped and an
+ * empty state yields a clean path. This is the continuity mechanism
+ * (ticket 32): cross-surface links preserve/restore the shared URL state
+ * instead of bypassing it.
+ */
+export function crisisDiscoveryHref(
+  pathname: string,
+  sourceParams: URLSearchParams,
+  options: CrisisDiscoveryHrefOptions = {}
+): string {
+  const state = crisisDiscoveryStateFromSearchParams(sourceParams);
+  const params = applyCrisisDiscoveryStateToSearchParams(
+    new URLSearchParams(),
+    state
+  );
+  const crisisId =
+    options.crisisId === undefined
+      ? sourceParams.get(CRISIS_SEARCH_PARAM)
+      : options.crisisId;
+  if (crisisId !== null && crisisId.length > 0) {
+    params.set(CRISIS_SEARCH_PARAM, crisisId);
+  }
+  const query = params.toString();
+  return query.length > 0 ? `${pathname}?${query}` : pathname;
+}
+
+/**
+ * Href to a crisis profile: the slug is the canonical path identifier and
+ * is also written as the `crisis` selection, with the source discovery
+ * filters carried along.
+ */
+export function crisisProfileHref(
+  slug: string,
+  sourceParams: URLSearchParams
+): string {
+  return crisisDiscoveryHref(`/crises/${slug}`, sourceParams, {
+    crisisId: slug,
+  });
+}
+
 export function resolveSelectedCrisis<T extends Pick<Crisis, "id" | "slug">>(
   state: SelectedCrisisState,
   crises: readonly T[]

@@ -8,7 +8,9 @@ import {
   clearSelectedCrisis,
   createDefaultCrisisDiscoveryState,
   createDefaultFilters,
+  crisisDiscoveryHref,
   crisisDiscoveryStateFromSearchParams,
+  crisisProfileHref,
   getSelectedCrisisIdFromSearchParams,
   resolveSelectedCrisis,
   selectCrisis,
@@ -441,5 +443,56 @@ describe("shareable crisis discovery state (ticket 31)", () => {
       state
     );
     expect(crisisDiscoveryStateFromSearchParams(params)).toEqual(state);
+  });
+});
+
+describe("crisis discovery hrefs (ticket 32 continuity)", () => {
+  const source = () =>
+    new URLSearchParams(
+      "q=ukraine&category=conflict&status=ongoing&region=europe&open=1&crisis=ukraine-war&other=drop-me"
+    );
+
+  it("carries the shared discovery params and selection to another surface", () => {
+    expect(crisisDiscoveryHref("/crises", source())).toBe(
+      "/crises?q=ukraine&category=conflict&status=ongoing&region=europe&open=1&crisis=ukraine-war"
+    );
+  });
+
+  it("overrides the selection when a specific crisis is named", () => {
+    expect(
+      crisisDiscoveryHref("/explore", source(), { crisisId: "sudan-conflict" })
+    ).toBe(
+      "/explore?q=ukraine&category=conflict&status=ongoing&region=europe&open=1&crisis=sudan-conflict"
+    );
+  });
+
+  it("drops the selection when crisisId is null but keeps the filters", () => {
+    expect(crisisDiscoveryHref("/crises", source(), { crisisId: null })).toBe(
+      "/crises?q=ukraine&category=conflict&status=ongoing&region=europe&open=1"
+    );
+  });
+
+  it("profile href names the crisis in the path and as the selection", () => {
+    expect(crisisProfileHref("ukraine-war", source())).toBe(
+      "/crises/ukraine-war?q=ukraine&category=conflict&status=ongoing&region=europe&open=1&crisis=ukraine-war"
+    );
+    expect(crisisProfileHref("sudan-conflict", source())).toContain(
+      "/crises/sudan-conflict?"
+    );
+    expect(crisisProfileHref("sudan-conflict", source())).toContain(
+      "crisis=sudan-conflict"
+    );
+  });
+
+  it("invalid and unrelated params are dropped; empty source gives a clean path", () => {
+    expect(
+      crisisDiscoveryHref(
+        "/crises",
+        new URLSearchParams("category=bogus&region=nowhere&tracking=abc")
+      )
+    ).toBe("/crises");
+    expect(crisisDiscoveryHref("/explore", new URLSearchParams())).toBe(
+      "/explore"
+    );
   });
 });

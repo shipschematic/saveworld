@@ -104,7 +104,7 @@ describe("explore globe route (WebGL unavailable in jsdom)", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Sudan conflict.*crisis profile/i })
-    ).toHaveAttribute("href", "/crises/sudan-conflict");
+    ).toHaveAttribute("href", "/crises/sudan-conflict?crisis=sudan-conflict");
   });
 
   it("keyboard activation selects crisis and preview shows stale freshness for Myanmar", async () => {
@@ -132,7 +132,10 @@ describe("explore globe route (WebGL unavailable in jsdom)", () => {
     expect(within(preview).getByText(/2 March 2026/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Myanmar earthquake.*crisis profile/i })
-    ).toHaveAttribute("href", "/crises/myanmar-earthquake-2025");
+    ).toHaveAttribute(
+      "href",
+      "/crises/myanmar-earthquake-2025?crisis=myanmar-earthquake-2025"
+    );
   });
 
   it("initial URL crisis param selects that crisis on load", () => {
@@ -179,6 +182,23 @@ describe("explore globe route (WebGL unavailable in jsdom)", () => {
     expect(
       (screen.getByLabelText(/search crises/i) as HTMLInputElement).value
     ).toBe("ukraine");
+  });
+
+  it("carries selection and filters to the map/directory and profile (ticket 32)", () => {
+    renderExplore(
+      "/explore?q=ukraine&category=conflict&status=ongoing&region=europe&crisis=ukraine-war"
+    );
+    const carried =
+      "q=ukraine&category=conflict&status=ongoing&region=europe&crisis=ukraine-war";
+    expect(
+      screen.getByRole("link", { name: /^crisis directory$/i })
+    ).toHaveAttribute("href", `/crises?${carried}`);
+    expect(
+      screen.getByRole("link", { name: /Ukraine war.*crisis profile/i })
+    ).toHaveAttribute("href", `/crises/ukraine-war?${carried}`);
+    expect(
+      screen.getByRole("link", { name: /Ukraine war.*operational map/i })
+    ).toHaveAttribute("href", `/crises?${carried}`);
   });
 
   it("zero results shows an honest state with clear-filters; clearing restores the list", async () => {
