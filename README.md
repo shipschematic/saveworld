@@ -35,16 +35,17 @@ never collects donations; contributions go directly to official organizations.
 
 ## Commands
 
-| Command                 | Purpose                                            |
-| ----------------------- | -------------------------------------------------- |
-| `pnpm install`          | Install pinned dependencies                        |
-| `pnpm run dev`          | Start the Vite dev server                          |
-| `pnpm run typecheck`    | TypeScript project check                           |
-| `pnpm run test`         | Unit/component tests (Vitest + RTL)                |
-| `pnpm run test:e2e`     | Browser smoke tests (Playwright, chromium + pixel) |
-| `pnpm run build`        | Production build to `dist/`                        |
-| `pnpm run preview`      | Preview the production build                       |
-| `pnpm run deploy:pages` | Build and deploy to Cloudflare Pages               |
+| Command                 | Purpose                                              |
+| ----------------------- | ---------------------------------------------------- |
+| `pnpm install`          | Install pinned dependencies                          |
+| `pnpm run dev`          | Start the Vite dev server                            |
+| `pnpm run typecheck`    | TypeScript project check                             |
+| `pnpm run test`         | Unit/component tests (Vitest + RTL)                  |
+| `pnpm run test:e2e`     | Browser smoke tests (Playwright, chromium + pixel)   |
+| `pnpm run build`        | Production build to `dist/`                          |
+| `pnpm run preview`      | Preview the production build                         |
+| `pnpm run deploy:pages` | Build and deploy to Cloudflare Pages                 |
+| `pnpm run deploy:surge` | Build and deploy static site to `saveworld.surge.sh` |
 
 First Playwright run needs browsers: `pnpm exec playwright install chromium`.
 
@@ -70,6 +71,25 @@ that delegation for project creation only):
 ```sh
 pnpm exec wrangler pages project create saveworld --production-branch main --force
 ```
+
+## Deployment (Surge — static)
+
+The frontend is a purely static site: pages render from the bundled seed
+dataset (`src/domain/seed-data.ts`) and make no API calls, so it can also be
+hosted on Surge without any backend:
+
+```sh
+pnpm run deploy:surge
+```
+
+This builds to `dist/` and deploys it to `saveworld.surge.sh` with the
+Surge CLI (`surge` must be on PATH; otherwise use
+`pnpm dlx surge dist saveworld.surge.sh`). Surge ignores the Cloudflare
+`public/_redirects` file, so the build copies `dist/index.html` to
+`dist/200.html` (`scripts/prepare-surge.mjs`), which Surge serves as the
+SPA fallback for direct routes such as `/crises`. `CNAME` and `.surge/` in
+the repo root are git-ignored local deployment artefacts — never commit
+them. The Cloudflare Pages deploy above remains a valid alternative.
 
 ## Structure
 

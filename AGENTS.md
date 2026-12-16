@@ -51,6 +51,11 @@ into the production foundation without an explicit decision.
 - `pnpm run preview` — preview the production build locally
 - `pnpm run deploy:pages` — build and deploy `dist/` to Cloudflare Pages
   project `saveworld` with Wrangler
+- `pnpm run deploy:surge` — build and deploy `dist/` to
+  `saveworld.surge.sh` with the Surge CLI (needs `surge` on PATH, or use
+  `pnpm dlx surge`). The build copies `dist/index.html` to `dist/200.html`
+  (`scripts/prepare-surge.mjs`), Surge's SPA fallback for direct routes;
+  `CNAME` and `.surge/` are git-ignored local deployment artefacts
 
 ## Pre-commit
 
