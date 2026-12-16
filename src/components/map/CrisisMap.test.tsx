@@ -102,6 +102,7 @@ function renderMap(
     selectedCrisisId: string | null;
     onSelectCrisis: (crisis: Crisis) => void;
     activeLayers: { locations: boolean; areas: boolean };
+    now: string;
   }> = {}
 ) {
   MockMapClass.instances.length = 0;
@@ -113,9 +114,16 @@ function renderMap(
       selectedCrisisId={overrides.selectedCrisisId ?? null}
       activeLayers={overrides.activeLayers ?? { locations: true, areas: true }}
       onSelectCrisis={onSelectCrisis}
+      now={overrides.now}
     />
   );
   return { ...utils, onSelectCrisis };
+}
+
+function markerFor(name: RegExp) {
+  return MockMarkerClass.instances.find((m) =>
+    name.test(m.element.getAttribute("aria-label") ?? "")
+  );
 }
 
 describe("CrisisMap (MapLibre stubbed)", () => {
@@ -160,6 +168,24 @@ describe("CrisisMap (MapLibre stubbed)", () => {
     expect(instance.sources.has("crisis-areas")).toBe(true);
     expect(instance.layers.some((l) => l.id === "crisis-areas-layer")).toBe(
       true
+    );
+  });
+
+  it("encodes Sudan marker as not stale at the injected capture-window instant", () => {
+    renderMap({ now: "2026-06-15T12:00:00.000Z" });
+    const sudan = markerFor(/Sudan/i);
+    expect(sudan?.element.title).not.toMatch(/stale/i);
+    expect(sudan?.element.style.cssText).toMatch(
+      /background:\s*rgb\(15, 118, 110\)/i
+    );
+  });
+
+  it("encodes Sudan marker as stale at the unified Dec 2026 instant", () => {
+    renderMap({ now: "2026-12-16T00:00:00.000Z" });
+    const sudan = markerFor(/Sudan/i);
+    expect(sudan?.element.title).toMatch(/stale record/i);
+    expect(sudan?.element.style.cssText).toMatch(
+      /background:\s*rgb\(254, 243, 199\)/i
     );
   });
 

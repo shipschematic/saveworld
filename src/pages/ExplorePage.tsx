@@ -4,11 +4,13 @@ import {
   CRISIS_SEARCH_PARAM,
   applyCrisisFilters,
   createDefaultFilters,
+  resolveReferenceInstant,
   resolveSelectedCrisis,
   sampleDataset,
   selectCrisis,
   selectedCrisisFromSearchParams,
   type Crisis,
+  type ReferenceInstantInput,
 } from "../domain/index";
 import CrisisList from "../components/globe/CrisisList";
 import CrisisPreview from "../components/globe/CrisisPreview";
@@ -23,10 +25,11 @@ type SelectionSource = "globe" | "directory";
  * Selection is shared state in the `crisis` URL search param (domain
  * filters.ts): marker clicks, list activation and deep links all read
  * and write the same param, so globe, directory and later map stay in
- * sync without an account. Sample seed data is labelled as sample and
- * freshness is assessed at dataset capture time — stale stays stale.
+ * sync without an account. Sample seed data is labelled as sample; the
+ * dataset capture date is provenance only, and freshness is assessed at
+ * the unified reference instant (real current instant by default).
  */
-export default function ExplorePage() {
+export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const crises = useMemo(
@@ -38,7 +41,7 @@ export default function ExplorePage() {
     () => new Map(sampleDataset.sources.map((source) => [source.id, source])),
     []
   );
-  const referenceDate = sampleDataset.capturedAt;
+  const referenceInstant = useMemo(() => resolveReferenceInstant(now), [now]);
 
   const selectedState = selectedCrisisFromSearchParams(searchParams);
   const selectedCrisis = resolveSelectedCrisis(selectedState, crises) ?? null;
@@ -73,14 +76,15 @@ export default function ExplorePage() {
         role="note"
         className="mt-3 max-w-prose border border-amber-600 bg-amber-50 px-3 py-2 text-sm text-amber-950"
       >
-        {sampleDataset.label} Freshness below is assessed at sample capture (
+        {sampleDataset.label} Sample data captured{" "}
         {new Intl.DateTimeFormat("en-GB", {
           day: "numeric",
           month: "long",
           year: "numeric",
           timeZone: "UTC",
-        }).format(new Date(referenceDate))}
-        ).
+        }).format(new Date(sampleDataset.capturedAt))}{" "}
+        — the capture date is provenance only, not the freshness reference.
+        Freshness below is assessed at the current reference instant.
       </p>
 
       {crises.length === 0 ? (
@@ -111,7 +115,7 @@ export default function ExplorePage() {
                 <CrisisList
                   crises={crises}
                   selectedCrisisId={selectedCrisis?.id ?? null}
-                  referenceDate={referenceDate}
+                  now={referenceInstant}
                   onSelect={(crisis) => handleSelect(crisis, "directory")}
                 />
               </div>
@@ -119,7 +123,7 @@ export default function ExplorePage() {
             <CrisisPreview
               crisis={selectedCrisis}
               sourcesById={sourcesById}
-              referenceDate={referenceDate}
+              now={referenceInstant}
             />
           </div>
         </>

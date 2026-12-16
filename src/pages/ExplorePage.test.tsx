@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,10 +9,10 @@ function LocationProbe() {
   return <output data-testid="location-search">{location.search}</output>;
 }
 
-function renderExplore(route = "/explore") {
+function renderExplore(route = "/explore", now?: string) {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <ExplorePage />
+      <ExplorePage now={now} />
       <LocationProbe />
     </MemoryRouter>
   );
@@ -36,6 +36,7 @@ function stubReducedMotion(matches: boolean) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("explore globe route (WebGL unavailable in jsdom)", () => {
@@ -74,7 +75,7 @@ describe("explore globe route (WebGL unavailable in jsdom)", () => {
   });
 
   it("selecting a crisis by pointer moves shared selected-crisis URL param and shows preview", async () => {
-    renderExplore();
+    renderExplore("/explore", "2026-06-15T12:00:00.000Z");
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /Sudan conflict/i }));
     expect(screen.getByTestId("location-search")).toHaveTextContent(
@@ -91,7 +92,7 @@ describe("explore globe route (WebGL unavailable in jsdom)", () => {
     ).toBeInTheDocument();
     expect(within(preview).getByText(/deteriorating/)).toBeInTheDocument();
     expect(within(preview).getByText(/critical/)).toBeInTheDocument();
-    // Freshness at sample capture: Sudan reviewed 2026-06-10, captured 2026-06-15.
+    // Injected reference instant: Sudan reviewed 2026-06-10, instant 2026-06-15.
     expect(
       within(preview).getByText(/freshness:\s*current/i)
     ).toBeInTheDocument();
@@ -107,7 +108,7 @@ describe("explore globe route (WebGL unavailable in jsdom)", () => {
   });
 
   it("keyboard activation selects crisis and preview shows stale freshness for Myanmar", async () => {
-    renderExplore();
+    renderExplore("/explore", "2026-06-15T12:00:00.000Z");
     const user = userEvent.setup();
     const button = screen.getByRole("button", {
       name: /Myanmar earthquake 2025/i,
@@ -157,5 +158,25 @@ describe("explore globe route (WebGL unavailable in jsdom)", () => {
     expect(
       screen.getByRole("button", { name: /Sudan conflict/i })
     ).toBeInTheDocument();
+  });
+
+  it("defaults to the unified reference instant: Sudan is stale in Dec 2026, capture date is provenance only", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
+    renderExplore();
+    expect(screen.getByText(/sample data/i)).toBeInTheDocument();
+    expect(screen.getByText(/captured 15 June 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/provenance only/i)).toBeInTheDocument();
+    expect(screen.queryByText(/assessed at sample capture/i)).toBeNull();
+    const button = screen.getByRole("button", { name: /Sudan conflict/i });
+    expect(button).toHaveTextContent(/freshness:\s*stale/i);
+    fireEvent.click(button);
+    const preview = screen.getByRole("region", {
+      name: /Crisis preview: Sudan conflict/i,
+    });
+    expect(
+      within(preview).getByText(/freshness:\s*stale/i)
+    ).toBeInTheDocument();
+    expect(within(preview).queryByText(/at sample capture/i)).toBeNull();
   });
 });

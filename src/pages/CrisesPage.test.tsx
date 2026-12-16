@@ -43,11 +43,11 @@ import CrisesPage from "./CrisesPage";
 // are current, Myanmar (reviewed 2026-03-02) is stale.
 const NOW = "2026-06-15T12:00:00.000Z";
 
-function renderPage(route = "/crises") {
+function renderPage(route = "/crises", now: string | null = NOW) {
   return render(
     <MemoryRouter initialEntries={[route]}>
       <Routes>
-        <Route path="/crises" element={<CrisesPage now={NOW} />} />
+        <Route path="/crises" element={<CrisesPage now={now ?? undefined} />} />
         <Route
           path="/crises/:slug"
           element={<div>crisis profile placeholder</div>}
@@ -66,6 +66,7 @@ function cardFor(name: RegExp): HTMLElement {
 
 afterEach(() => {
   mapState.throwOnRender = false;
+  vi.useRealTimers();
 });
 
 describe("crisis directory (ticket 04)", () => {
@@ -106,6 +107,20 @@ describe("crisis directory (ticket 04)", () => {
   it("labels the sample dataset honestly", () => {
     renderPage();
     expect(screen.getByText(/Sample data/i)).toBeInTheDocument();
+  });
+
+  it("defaults to the unified reference instant: Sudan is stale in Dec 2026 with capture date as provenance", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
+    renderPage("/crises", null);
+    expect(screen.getByText(/Sample data/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/captured 15 Jun 2026|15 June 2026/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/provenance only/i)).toBeInTheDocument();
+    const sudan = cardFor(/Sudan conflict/i);
+    expect(within(sudan).getByText(/Stale/)).toBeInTheDocument();
+    expect(within(sudan).queryByText(/Current/)).toBeNull();
   });
 
   it("links every crisis by stable slug to its profile route", () => {

@@ -1,4 +1,8 @@
-import { getAttributionFreshness, type Crisis } from "../../domain/index";
+import {
+  getAttributionFreshnessAtReferenceInstant,
+  type Crisis,
+  type ReferenceInstantInput,
+} from "../../domain/index";
 import {
   CATEGORY_MARKER_ENCODING,
   STATUS_MARKER_CUES,
@@ -7,8 +11,8 @@ import {
 interface CrisisListProps {
   crises: readonly Crisis[];
   selectedCrisisId: string | null;
-  /** Timestamp freshness is assessed against (dataset capture time). */
-  referenceDate: string;
+  /** Unified reference instant freshness is assessed against; defaults to the real current instant. */
+  now?: ReferenceInstantInput;
   onSelect: (crisis: Crisis, source: "directory") => void;
 }
 
@@ -21,7 +25,7 @@ interface CrisisListProps {
 export default function CrisisList({
   crises,
   selectedCrisisId,
-  referenceDate,
+  now,
   onSelect,
 }: CrisisListProps) {
   return (
@@ -29,9 +33,9 @@ export default function CrisisList({
       {crises.map((crisis) => {
         const category = CATEGORY_MARKER_ENCODING[crisis.category];
         const statusCue = STATUS_MARKER_CUES[crisis.status];
-        const freshness = getAttributionFreshness(
+        const freshness = getAttributionFreshnessAtReferenceInstant(
           crisis.attribution,
-          referenceDate
+          now
         );
         const isSelected = crisis.id === selectedCrisisId;
         return (

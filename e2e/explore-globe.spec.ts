@@ -31,7 +31,9 @@ test.describe("explore globe", () => {
       name: /Crisis preview: Sudan conflict/i,
     });
     await expect(preview).toBeVisible();
-    await expect(preview.getByText(/freshness:\s*current/i)).toBeVisible();
+    await expect(preview.getByText(/freshness:\s*stale/i)).toBeVisible();
+    await expect(page.getByText(/provenance only/i)).toBeVisible();
+    await expect(page.getByText(/Sample data/i).first()).toBeVisible();
     await expect(
       page.getByRole("link", { name: /View Sudan conflict.*crisis profile/i })
     ).toHaveAttribute("href", "/crises/sudan-conflict");

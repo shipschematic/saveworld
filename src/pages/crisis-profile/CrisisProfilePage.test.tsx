@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleDataset, type DomainDataset } from "../../domain";
 import App from "../../App";
 import CrisisProfilePage from "./CrisisProfilePage";
@@ -8,7 +8,8 @@ import CrisisProfilePage from "./CrisisProfilePage";
 function renderProfile(
   path: string,
   dataset: DomainDataset = sampleDataset,
-  state?: unknown
+  state?: unknown,
+  now: string | null = dataset.capturedAt
 ) {
   return render(
     <MemoryRouter
@@ -24,7 +25,7 @@ function renderProfile(
         <Route
           path="/crises/:slug"
           element={
-            <CrisisProfilePage dataset={dataset} now={dataset.capturedAt} />
+            <CrisisProfilePage dataset={dataset} now={now ?? undefined} />
           }
         />
       </Routes>
@@ -35,6 +36,10 @@ function renderProfile(
 function section(name: RegExp) {
   return screen.getByRole("region", { name });
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("crisis profile page", () => {
   it("renders the seed crisis by slug with header, summary, freshness and sample labelling", () => {
@@ -52,7 +57,7 @@ describe("crisis profile page", () => {
     // Summary section.
     const summary = section(/situation summary/i);
     expect(within(summary).getAllByText(/sudan/i).length).toBeGreaterThan(0);
-    // Header freshness/attribution/confidence, as of dataset capture.
+    // Header freshness/attribution/confidence at the injected reference instant.
     expect(screen.getAllByText(/last reviewed/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/10 june 2026/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/confidence:\s*medium/i).length).toBeGreaterThan(
@@ -301,5 +306,20 @@ describe("crisis profile page", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: /sudan conflict/i })
     ).toBeInTheDocument();
+  });
+
+  it("defaults to the unified reference instant: Sudan is stale in Dec 2026, capture date is provenance only", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
+    renderProfile("/crises/sudan-conflict", sampleDataset, undefined, null);
+    expect(screen.getAllByText(/sample data/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/captured 15 June 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/provenance only/i)).toBeInTheDocument();
+    expect(screen.queryByText(/shown as of that capture date/i)).toBeNull();
+    expect(screen.getAllByText(/freshness:\s*stale/i).length).toBeGreaterThan(
+      0
+    );
+    expect(screen.queryByText(/freshness:\s*current/i)).toBeNull();
+    expect(screen.getByText(/this profile is stale/i)).toBeInTheDocument();
   });
 });
