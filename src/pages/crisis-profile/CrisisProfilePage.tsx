@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { assessOpportunityAccess } from "../../components/opportunities/opportunity-access";
+import {
+  GAP_EVIDENCE_KIND_LABELS,
+  gapEvidenceKind,
+} from "../../components/opportunity-gap/gap-labels";
 import { hasSpecificDestination } from "../../components/external-destination";
 import {
   assessOpportunityGap,
@@ -118,13 +122,29 @@ function Section({
 }) {
   return (
     <section aria-labelledby={id} className="mt-10">
-      <h2 id={id} className="text-2xl font-bold text-slate-900">
+      <h2 id={id} tabIndex={-1} className="text-2xl font-bold text-slate-900">
         {title}
       </h2>
       {children}
     </section>
   );
 }
+
+// Ticket 26: in-page navigation to the profile's sections, following the
+// organization profile's "On this page" precedent. Native anchors keep it
+// operable by pointer and keyboard alike; headings carry tabIndex={-1} so
+// keyboard focus lands on the section.
+const PROFILE_SECTIONS = [
+  { id: "summary-heading", label: "Situation summary" },
+  { id: "updates-heading", label: "Latest developments" },
+  { id: "needs-heading", label: "Humanitarian needs" },
+  { id: "organizations-heading", label: "Responding organizations" },
+  { id: "appeals-heading", label: "Donation appeals" },
+  { id: "opportunities-heading", label: "Opportunities to help" },
+  { id: "response-heading", label: "Documented response and impact" },
+  { id: "sources-heading", label: "Sources" },
+  { id: "limitations-heading", label: "Limitations and unknowns" },
+] as const;
 
 const badgeClass =
   "inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800";
@@ -223,6 +243,14 @@ export default function CrisisProfilePage({
       (u) => u.crisisId === crisis.id && u.publicationStatus === "published"
     )
     .sort((a, b) => Date.parse(b.developmentAt) - Date.parse(a.developmentAt));
+  // Ticket 26: the recorded significant-development date wins; otherwise
+  // the latest dated published development stands in for it, labelled as
+  // such. Neither existing means an explicit unknown below, never silence.
+  const lastSignificantDevelopment = crisis.lastSignificantDevelopmentAt
+    ? { at: crisis.lastSignificantDevelopmentAt, fromUpdate: false }
+    : updates[0]
+      ? { at: updates[0].developmentAt, fromUpdate: true }
+      : null;
   const impacts = dataset.impactRecords.filter((i) => i.crisisId === crisis.id);
 
   const sourceIds = new Set<string>();
@@ -239,6 +267,65 @@ export default function CrisisProfilePage({
   const crisisSources = [...sourceIds]
     .map((id) => sourcesById.get(id))
     .filter((s): s is Source => s !== undefined);
+
+  // Ticket 26: this crisis's own unknowns and absent records, collected
+  // where a reader can find them. Documented records are never listed.
+  const limitations: string[] = [];
+  if (dataset.kind === "sample") {
+    limitations.push(
+      "Sample labelling: this profile uses sample data — not live crisis information."
+    );
+  }
+  if (isStale) {
+    limitations.push(
+      `Freshness: stale — last reviewed ${formatDate(crisis.attribution.reviewedAt)}; verify current status at the named sources.`
+    );
+  }
+  if (
+    crisis.affectedPeople.status === "unknown" ||
+    crisis.affectedPeople.value === null
+  ) {
+    limitations.push(
+      "Affected people: unknown — not reliably reported. Unknown does not mean zero or no need."
+    );
+  }
+  if (!lastSignificantDevelopment) {
+    limitations.push(
+      "Last significant development: unknown — no dated development is documented for this crisis in this dataset."
+    );
+  }
+  if (crisis.keyStatistics.length === 0) {
+    limitations.push(
+      "Key statistics: none published for this crisis in this dataset. Absence of a statistic is unknown, not evidence of no need."
+    );
+  }
+  if (updates.length === 0) {
+    limitations.push("Developments: none documented in this dataset.");
+  }
+  if (crisisNeeds.length === 0) {
+    limitations.push(
+      "Humanitarian needs: none documented in this dataset. This does not mean there is no need."
+    );
+  }
+  if (relationships.length === 0) {
+    limitations.push(
+      "Responding organizations: none documented in this dataset. This does not mean no organization is responding."
+    );
+  }
+  if (appeals.length === 0) {
+    limitations.push("Donation appeals: none documented in this dataset.");
+  }
+  if (opportunities.length === 0) {
+    limitations.push("Opportunities: none documented in this dataset.");
+  }
+  if (impacts.length === 0) {
+    limitations.push(
+      "Documented response and impact: none documented in this dataset. Absence of a record is unknown, not evidence that nothing has been accomplished."
+    );
+  }
+  if (crisisSources.length === 0) {
+    limitations.push("Sources: none recorded for this crisis in this dataset.");
+  }
 
   function trustLine(organization: Organization): string {
     const classification = getTrustClassification(
@@ -375,6 +462,25 @@ export default function CrisisProfilePage({
         </p>
       </div>
 
+      <nav
+        aria-label="On this page"
+        className="mt-8 max-w-prose rounded-md border border-slate-300 px-4 py-3"
+      >
+        <p className="font-semibold text-slate-900">On this page</p>
+        <ul className="mt-2 space-y-1">
+          {PROFILE_SECTIONS.map((section) => (
+            <li key={section.id}>
+              <a
+                href={`#${section.id}`}
+                className="inline-flex min-h-11 items-center font-semibold text-teal-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-900 focus-visible:outline-offset-2"
+              >
+                {section.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
       <Section id="summary-heading" title="Situation summary">
         <p className="mt-3 max-w-prose text-lg text-slate-800">
           {crisis.description}
@@ -389,15 +495,22 @@ export default function CrisisProfilePage({
               {crisis.startedAt
                 ? ` · Crisis began ${formatDate(crisis.startedAt)}`
                 : ""}
-              {crisis.lastSignificantDevelopmentAt
-                ? ` · Last significant development ${formatDate(crisis.lastSignificantDevelopmentAt)}`
-                : ""}
             </dd>
           </div>
           <div>
             <dt className="font-semibold">Affected people</dt>
             <dd>
               <p>{formatQuantity(crisis.affectedPeople)}</p>
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Last significant development</dt>
+            <dd>
+              {lastSignificantDevelopment
+                ? lastSignificantDevelopment.fromUpdate
+                  ? `${formatDate(lastSignificantDevelopment.at)} (latest dated development documented in “Latest developments” below)`
+                  : formatDate(lastSignificantDevelopment.at)
+                : "Unknown — no dated development is documented for this crisis in this dataset. Unknown does not mean nothing has happened."}
             </dd>
           </div>
         </dl>
@@ -425,6 +538,39 @@ export default function CrisisProfilePage({
             No key statistics are published for this crisis in this dataset.
             Absence of a statistic is unknown, not evidence of no need.
           </p>
+        )}
+      </Section>
+
+      <Section id="updates-heading" title="Latest developments">
+        {updates.length === 0 ? (
+          <p className="mt-3 text-base text-slate-700">
+            No developments are documented for this crisis in this dataset.
+            Absence of a dated development is unknown, not evidence that nothing
+            has happened.
+          </p>
+        ) : (
+          <ol className="mt-4 space-y-4">
+            {updates.map((update) => (
+              <li
+                key={update.id}
+                className="rounded-md border border-slate-200 px-4 py-3"
+              >
+                <h3 className="text-lg font-bold text-slate-900">
+                  {update.headline}
+                </h3>
+                <p className="mt-1 text-slate-800">{update.description}</p>
+                <p className="text-sm text-slate-700">
+                  Development date: {formatDate(update.developmentAt)} ·
+                  Verification: {prettify(update.verificationStatus)}
+                </p>
+                <AttributionLine
+                  attribution={update.attribution}
+                  sourcesById={sourcesById}
+                  now={referenceNow}
+                />
+              </li>
+            ))}
+          </ol>
         )}
       </Section>
 
@@ -474,6 +620,7 @@ export default function CrisisProfilePage({
                           {need.documentedResponse.confidence})
                         </p>
                         <p className="text-slate-800">
+                          {GAP_EVIDENCE_KIND_LABELS[gapEvidenceKind(gap)]}.{" "}
                           {gap.status === "insufficient-evidence"
                             ? "Opportunity gap: cannot be confidently assessed from the available evidence (insufficient evidence)."
                             : gap.status === "under-addressed"
@@ -503,8 +650,9 @@ export default function CrisisProfilePage({
         </p>
         {relationships.length === 0 ? (
           <p className="mt-3 text-base text-slate-700">
-            No responding organizations are documented for this crisis in this
-            dataset.
+            None documented in this dataset: no responding organizations are
+            documented for this crisis in this dataset. This does not mean no
+            organization is responding.
           </p>
         ) : (
           <ul className="mt-4 space-y-4">
@@ -852,37 +1000,6 @@ export default function CrisisProfilePage({
         )}
       </Section>
 
-      <Section id="updates-heading" title="Latest updates">
-        {updates.length === 0 ? (
-          <p className="mt-3 text-base text-slate-700">
-            No updates are documented for this crisis in this dataset.
-          </p>
-        ) : (
-          <ol className="mt-4 space-y-4">
-            {updates.map((update) => (
-              <li
-                key={update.id}
-                className="rounded-md border border-slate-200 px-4 py-3"
-              >
-                <h3 className="text-lg font-bold text-slate-900">
-                  {update.headline}
-                </h3>
-                <p className="mt-1 text-slate-800">{update.description}</p>
-                <p className="text-sm text-slate-700">
-                  Development date: {formatDate(update.developmentAt)} ·
-                  Verification: {prettify(update.verificationStatus)}
-                </p>
-                <AttributionLine
-                  attribution={update.attribution}
-                  sourcesById={sourcesById}
-                  now={referenceNow}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
-      </Section>
-
       <Section id="sources-heading" title="Sources">
         {crisisSources.length === 0 ? (
           <p className="mt-3 text-base text-slate-700">
@@ -920,6 +1037,26 @@ export default function CrisisProfilePage({
                   Confidence: {source.attribution.confidence}
                 </p>
               </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section id="limitations-heading" title="Limitations and unknowns">
+        <p className="mt-3 max-w-prose text-base text-slate-700">
+          Only records documented for this crisis in this dataset are shown
+          above. Absence of a record means none documented in this dataset — it
+          is not evidence of no need, no response, or no development. Unknown
+          figures stay unknown; they are never shown as zero.
+        </p>
+        {limitations.length === 0 ? (
+          <p className="mt-3 text-base text-slate-700">
+            No further limitations are recorded for this crisis in this dataset.
+          </p>
+        ) : (
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-base text-slate-700">
+            {limitations.map((item) => (
+              <li key={item}>{item}</li>
             ))}
           </ul>
         )}
