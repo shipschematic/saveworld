@@ -53,7 +53,7 @@ describe("crisis profile page", () => {
     expect(screen.getAllByText(/sudan/i).length).toBeGreaterThan(0);
     // Sample labelling, never presented as live.
     expect(screen.getAllByText(/sample data/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/not live/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/not live/i).length).toBeGreaterThan(0);
     // Summary section.
     const summary = section(/situation summary/i);
     expect(within(summary).getAllByText(/sudan/i).length).toBeGreaterThan(0);
@@ -264,7 +264,9 @@ describe("crisis profile page", () => {
       )
     ).toBeInTheDocument();
     expect(
-      within(section(/latest updates/i)).getByText(/no updates are documented/i)
+      within(section(/latest developments/i)).getByText(
+        /no developments are documented/i
+      )
     ).toBeInTheDocument();
     expect(
       within(section(/donation appeals/i)).getByText(
@@ -273,9 +275,9 @@ describe("crisis profile page", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows latest updates and sources with dates", () => {
+  it("shows latest developments and sources with dates", () => {
     renderProfile("/crises/sudan-conflict");
-    const updates = section(/latest updates/i);
+    const updates = section(/latest developments/i);
     expect(
       within(updates).getByText(/displacement reporting continues/i)
     ).toBeInTheDocument();
@@ -362,7 +364,9 @@ describe("crisis profile page", () => {
     vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
     renderProfile("/crises/sudan-conflict", sampleDataset, undefined, null);
     expect(screen.getAllByText(/sample data/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/captured 15 June 2026/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/captured 15 June 2026/i).length
+    ).toBeGreaterThan(0);
     expect(screen.getByText(/provenance only/i)).toBeInTheDocument();
     expect(screen.queryByText(/shown as of that capture date/i)).toBeNull();
     expect(screen.getAllByText(/freshness:\s*stale/i).length).toBeGreaterThan(
@@ -370,5 +374,216 @@ describe("crisis profile page", () => {
     );
     expect(screen.queryByText(/freshness:\s*current/i)).toBeNull();
     expect(screen.getByText(/this profile is stale/i)).toBeInTheDocument();
+  });
+
+  it("shows the dated development as last significant development where one exists (ticket 26)", () => {
+    renderProfile("/crises/sudan-conflict");
+    const summary = section(/situation summary/i);
+    const term = within(summary).getByText("Last significant development");
+    // Sudan's crisis record has no lastSignificantDevelopmentAt, but a
+    // published dated development exists: 20 May 2026.
+    expect(term.parentElement?.textContent).toContain("20 May 2026");
+    expect(term.parentElement?.textContent).toMatch(
+      /latest dated development/i
+    );
+  });
+
+  it("shows an explicit unknown last significant development where none is documented (ticket 26)", () => {
+    renderProfile("/crises/myanmar-earthquake-2025");
+    const summary = section(/situation summary/i);
+    const term = within(summary).getByText("Last significant development");
+    expect(term.parentElement?.textContent).toMatch(
+      /unknown — no dated development is documented/i
+    );
+    expect(term.parentElement?.textContent).not.toContain("May 2026");
+  });
+
+  it("prefers the recorded last significant development date over the latest update (ticket 26)", () => {
+    const dataset: DomainDataset = {
+      ...sampleDataset,
+      crises: sampleDataset.crises.map((crisis) =>
+        crisis.slug === "sudan-conflict"
+          ? {
+              ...crisis,
+              lastSignificantDevelopmentAt: "2026-06-01T00:00:00.000Z",
+            }
+          : crisis
+      ),
+    };
+    renderProfile("/crises/sudan-conflict", dataset);
+    const summary = section(/situation summary/i);
+    const term = within(summary).getByText("Last significant development");
+    expect(term.parentElement?.textContent).toContain("1 June 2026");
+    expect(term.parentElement?.textContent).not.toContain("20 May 2026");
+  });
+
+  it("reads as one hierarchy in ticket order, ending with limitations (ticket 26)", () => {
+    renderProfile("/crises/sudan-conflict");
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
+    ).toEqual([
+      "Situation summary",
+      "Latest developments",
+      "Humanitarian needs",
+      "Responding organizations",
+      "Donation appeals",
+      "Opportunities to help",
+      "Documented response and impact",
+      "Sources",
+      "Limitations and unknowns",
+    ]);
+  });
+
+  it("collects this crisis's unknowns and absent records in limitations (ticket 26)", () => {
+    renderProfile("/crises/myanmar-earthquake-2025");
+    const limitations = section(/limitations and unknowns/i);
+    expect(
+      within(limitations).getByText(
+        /absence of a record means none documented in this dataset/i
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(limitations).getByText(/last significant development: unknown/i)
+    ).toBeInTheDocument();
+    expect(
+      within(limitations).getByText(
+        /responding organizations: none documented/i
+      )
+    ).toBeInTheDocument();
+    // Myanmar documents a shelter need, so needs are not a limitation;
+    // its appeals are an absent record and are listed instead.
+    expect(
+      within(limitations).queryByText(/humanitarian needs: none documented/i)
+    ).not.toBeInTheDocument();
+    expect(
+      within(limitations).getByText(/donation appeals: none documented/i)
+    ).toBeInTheDocument();
+  });
+
+  it("does not list documented records as limitations (ticket 26)", () => {
+    renderProfile("/crises/sudan-conflict");
+    const limitations = section(/limitations and unknowns/i);
+    // Sudan has a dated development and documented needs: neither is a limitation.
+    expect(
+      within(limitations).queryByText(/developments: none documented/i)
+    ).not.toBeInTheDocument();
+    expect(
+      within(limitations).queryByText(/humanitarian needs: none documented/i)
+    ).not.toBeInTheDocument();
+    // Its affected-people figure is unknown, so that limitation is listed.
+    expect(
+      within(limitations).getByText(/affected people: unknown/i)
+    ).toBeInTheDocument();
+  });
+
+  it("offers On this page navigation to every section with focusable headings (ticket 26)", () => {
+    renderProfile("/crises/sudan-conflict");
+    const nav = screen.getByRole("navigation", { name: /on this page/i });
+    expect(within(nav).getByText(/^on this page$/i)).toBeInTheDocument();
+    const jumps: Array<[RegExp, string]> = [
+      [/situation summary/i, "#summary-heading"],
+      [/latest developments/i, "#updates-heading"],
+      [/humanitarian needs/i, "#needs-heading"],
+      [/responding organizations/i, "#organizations-heading"],
+      [/donation appeals/i, "#appeals-heading"],
+      [/opportunities to help/i, "#opportunities-heading"],
+      [/documented response and impact/i, "#response-heading"],
+      [/sources/i, "#sources-heading"],
+      [/limitations and unknowns/i, "#limitations-heading"],
+    ];
+    for (const [name, href] of jumps) {
+      expect(within(nav).getByRole("link", { name })).toHaveAttribute(
+        "href",
+        href
+      );
+      // Keyboard users land on the heading, not just the spot on screen.
+      expect(document.getElementById(href.slice(1))).toHaveAttribute(
+        "tabindex",
+        "-1"
+      );
+    }
+  });
+
+  it("reads absent responding organizations as none documented, never none responding (ticket 26 AC3)", () => {
+    renderProfile("/crises/myanmar-earthquake-2025");
+    const orgs = section(/responding organizations/i);
+    expect(
+      within(orgs).getByText(/none documented in this dataset/i)
+    ).toBeInTheDocument();
+    expect(
+      within(orgs).getByText(/does not mean no organization is responding/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/none responding/i)).not.toBeInTheDocument();
+  });
+
+  it("labels each need's gap kind with the ticket 27 kind wording (ticket 26)", () => {
+    const sudan = sampleDataset.crises.find((c) => c.slug === "sudan-conflict");
+    const baseNeed = sampleDataset.needs.find((n) => n.crisisId === sudan?.id);
+    if (!sudan || !baseNeed) throw new Error("fixture crisis/need missing");
+    const needs = [
+      {
+        ...baseNeed,
+        id: "need-gap-insufficient",
+        description: "Gap fixture insufficient evidence",
+        reportedUnmetRequirement: {
+          value: null,
+          unit: null,
+          status: "unknown" as const,
+          confidence: "low" as const,
+        },
+      },
+      {
+        ...baseNeed,
+        id: "need-gap-shortage",
+        description: "Gap fixture documented shortage",
+        reportedUnmetRequirement: {
+          value: 500,
+          unit: "people",
+          status: "estimated" as const,
+          confidence: "medium" as const,
+        },
+        documentedResponse: {
+          ...baseNeed.documentedResponse,
+          coverageStatus: "none-documented" as const,
+          confidence: "medium" as const,
+        },
+      },
+      {
+        ...baseNeed,
+        id: "need-gap-covered",
+        description: "Gap fixture no documented shortage",
+        reportedUnmetRequirement: {
+          value: 500,
+          unit: "people",
+          status: "estimated" as const,
+          confidence: "medium" as const,
+        },
+        documentedResponse: {
+          ...baseNeed.documentedResponse,
+          coverageStatus: "substantial" as const,
+          confidence: "high" as const,
+        },
+      },
+    ];
+    const dataset: DomainDataset = {
+      ...sampleDataset,
+      needs: [
+        ...sampleDataset.needs.filter((n) => n.crisisId !== sudan.id),
+        ...needs,
+      ],
+    };
+    renderProfile("/crises/sudan-conflict", dataset);
+    const needsSection = section(/humanitarian needs/i);
+    expect(
+      within(needsSection).getByText(/information gap — insufficient evidence/i)
+    ).toBeInTheDocument();
+    expect(
+      within(needsSection).getByText(/documented shortage\. opportunity gap/i)
+    ).toBeInTheDocument();
+    expect(
+      within(needsSection).getByText(
+        /no documented shortage on the documented evidence/i
+      )
+    ).toBeInTheDocument();
   });
 });

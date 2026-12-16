@@ -174,3 +174,45 @@ test("deep link with crisis parameter restores the preview", async ({
   });
   await expect(preview.getByRole("heading", { name: /Gaza/ })).toBeVisible();
 });
+
+test("crisis profile section navigation works by keyboard and pointer (ticket 26)", async ({
+  page,
+}) => {
+  await page.goto("/crises/sudan-conflict");
+  await expect(
+    page.getByRole("heading", { level: 1, name: /Sudan conflict/i })
+  ).toBeVisible();
+
+  const nav = page.getByRole("navigation", { name: /on this page/i });
+  await expect(nav).toBeVisible();
+
+  // Keyboard: focus the needs link, activate, focus lands on the heading.
+  const needsLink = nav.getByRole("link", { name: /humanitarian needs/i });
+  await needsLink.focus();
+  await expect(needsLink).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#needs-heading$/);
+  await expect(page.locator("#needs-heading")).toBeFocused();
+  await expect(page.locator("#needs-heading")).toBeInViewport();
+
+  // Pointer: same jump to appeals, focus still lands on the heading.
+  await nav.getByRole("link", { name: /donation appeals/i }).click();
+  await expect(page).toHaveURL(/#appeals-heading$/);
+  await expect(page.locator("#appeals-heading")).toBeFocused();
+  await expect(page.locator("#appeals-heading")).toBeInViewport();
+
+  // Summary names the latest dated development (Sudan, 20 May 2026).
+  await nav.getByRole("link", { name: /situation summary/i }).click();
+  await expect(page.getByText(/last significant development/i)).toBeVisible();
+  await expect(
+    page.getByText(/20 May 2026 \(latest dated development/)
+  ).toBeVisible();
+
+  // Limitations closes the profile with honest unknowns.
+  await nav.getByRole("link", { name: /limitations and unknowns/i }).click();
+  await expect(page).toHaveURL(/#limitations-heading$/);
+  await expect(page.locator("#limitations-heading")).toBeFocused();
+  await expect(
+    page.getByText(/absence of a record means none documented in this dataset/i)
+  ).toBeVisible();
+});
