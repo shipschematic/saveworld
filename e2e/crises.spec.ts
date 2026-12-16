@@ -24,15 +24,25 @@ test("crisis directory journey: filter, select syncs URL and preview, profile li
   ).toHaveCount(0);
   await page.getByLabel(/search crises/i).fill("");
 
-  // Region filter via the shared crisis filter model.
-  await page.getByLabel(/^Europe$/).check();
+  // Region filter via the shared crisis filter model. Bounded retry
+  // (ticket 31/33 pattern): a pre-hydration click on a controlled
+  // checkbox can be swallowed while the map settles; click
+  // until the URL-backed state actually flips.
+  const europe = page.getByLabel(/^Europe$/);
+  await expect(async () => {
+    if (!(await europe.isChecked())) await europe.click();
+    await expect(europe).toBeChecked({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(
     directory.getByRole("heading", { name: /Ukraine war/i })
   ).toBeVisible();
   await expect(
     directory.getByRole("heading", { name: /Myanmar/i })
   ).toHaveCount(0);
-  await page.getByLabel(/^Europe$/).uncheck();
+  await expect(async () => {
+    if (await europe.isChecked()) await europe.click();
+    await expect(europe).not.toBeChecked({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 
   // Selecting from the directory syncs the URL and the preview.
   const sudanCard = directory.locator("article", {
@@ -48,9 +58,15 @@ test("crisis directory journey: filter, select syncs URL and preview, profile li
   await expect(
     preview.getByRole("heading", { name: /Sudan conflict/ })
   ).toBeVisible();
+  // crisisProfileHref carries the selection as ?crisis= (documented in
+  // src/domain/filters.ts / filters.test.ts: profile href names the
+  // crisis in the path and as the selection).
   await expect(
     preview.getByRole("link", { name: /view crisis profile/i })
-  ).toHaveAttribute("href", "/crises/sudan-conflict");
+  ).toHaveAttribute(
+    "href",
+    /^\/crises\/sudan-conflict\?crisis=sudan-conflict$/
+  );
 
   // Stable slug deep link resolves to the real crisis profile (ticket 05),
   // not ticket 04's placeholder.
@@ -66,7 +82,9 @@ test("crisis directory journey: filter, select syncs URL and preview, profile li
     .getByRole("navigation", { name: /breadcrumb/i })
     .getByRole("link", { name: /^Crises$/ })
     .click();
-  await expect(page).toHaveURL(/\/crises$/);
+  // Ticket 32 continuity: the profile breadcrumb carries the selection
+  // back to the directory (unit-asserted in CrisisProfilePage.test.tsx).
+  await expect(page).toHaveURL(/\/crises\?crisis=sudan-conflict$/);
 });
 
 test("directory stays fully usable when map tiles/styles are unavailable", async ({
@@ -88,7 +106,13 @@ test("directory stays fully usable when map tiles/styles are unavailable", async
   ).toBeVisible();
   await expect(directory.getByText(/Stale/).first()).toBeVisible();
 
-  await directory.getByLabel(/natural disaster/i).check();
+  // Bounded retry (ticket 31/33 pattern): same swallowed-click evidence
+  // as the Europe filter above, observed here under tile-failure load.
+  const naturalDisaster = directory.getByLabel(/natural disaster/i);
+  await expect(async () => {
+    if (!(await naturalDisaster.isChecked())) await naturalDisaster.click();
+    await expect(naturalDisaster).toBeChecked({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(
     directory.getByRole("heading", { name: /Myanmar/i })
   ).toBeVisible();
