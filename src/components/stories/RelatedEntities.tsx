@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Crisis, Organization } from "../../domain";
+import { inlineLinkClass } from "../primitives/typography";
 
 /**
  * Related crisis / organizations links shared by the stories list and
@@ -15,16 +16,13 @@ export default function RelatedEntities({
   organizations: Organization[];
 }) {
   return (
-    <dl className="mt-3 space-y-2 text-base text-slate-800">
-      <div>
-        <dt className="font-semibold">Related crisis</dt>
-        <dd>
+    <dl className="mt-5 divide-y divide-line border-y border-line">
+      <div className="grid gap-1 py-3.5 sm:grid-cols-[minmax(0,13rem)_1fr] sm:gap-6">
+        <dt className="eyebrow pt-0.5 text-muted">Related crisis</dt>
+        <dd className="text-sm leading-relaxed text-body-strong">
           {crisis ? (
             crisis.publicationStatus === "published" ? (
-              <Link
-                to={`/crises/${crisis.slug}`}
-                className="font-semibold text-teal-900 underline-offset-4 hover:underline"
-              >
+              <Link to={`/crises/${crisis.slug}`} className={inlineLinkClass}>
                 {crisis.name}
               </Link>
             ) : (
@@ -35,19 +33,19 @@ export default function RelatedEntities({
           )}
         </dd>
       </div>
-      <div>
-        <dt className="font-semibold">Related organizations</dt>
-        <dd>
+      <div className="grid gap-1 py-3.5 sm:grid-cols-[minmax(0,13rem)_1fr] sm:gap-6">
+        <dt className="eyebrow pt-0.5 text-muted">Related organizations</dt>
+        <dd className="text-sm leading-relaxed text-body-strong">
           {organizations.length === 0 ? (
             "None recorded"
           ) : (
-            <ul className="flex flex-wrap gap-x-3 gap-y-1">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
               {organizations.map((organization) => (
                 <li key={organization.id}>
                   {organization.publicationStatus === "published" ? (
                     <Link
                       to={`/organizations/${organization.slug}`}
-                      className="font-semibold text-teal-900 underline-offset-4 hover:underline"
+                      className={inlineLinkClass}
                     >
                       {organization.name}
                     </Link>

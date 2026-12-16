@@ -104,13 +104,19 @@ describe("crisis profile page", () => {
     expect(
       within(needs).getByText(/emergency shelter needs/i)
     ).toBeInTheDocument();
-    // Unknown quantities shown as unknown, not 0 / no need.
+    // Unknown quantities shown as unknown, not 0 / no need. The profile
+    // renders each figure as a hairline fact row (term + definition), so the
+    // label and value are separate nodes; check them together.
+    const factRow = (term: RegExp) =>
+      within(needs)
+        .getAllByText(term)
+        .map((node) => node.parentElement?.textContent ?? "");
+    expect(factRow(/^quantity:$/i).some((text) => /unknown/i.test(text))).toBe(
+      true
+    );
     expect(
-      within(needs).getAllByText(/quantity:\s*unknown/i).length
-    ).toBeGreaterThan(0);
-    expect(
-      within(needs).getAllByText(/unmet requirement:\s*unknown/i).length
-    ).toBeGreaterThan(0);
+      factRow(/^unmet requirement:$/i).some((text) => /unknown/i.test(text))
+    ).toBe(true);
     expect(within(needs).queryByText(/:\s*0(\.|$)/)).not.toBeInTheDocument();
     // Attribution: named source + dates + freshness on needs.
     expect(
@@ -197,10 +203,13 @@ describe("crisis profile page", () => {
         /not presented as a trusted donation destination/i
       )
     ).toBeInTheDocument();
-    // Funding states distinguished, unknown shown honestly.
+    // Funding states distinguished, unknown shown honestly. Funding figures
+    // are hairline fact rows (term + definition), so check the row together.
     expect(
-      within(appeals).getAllByText(/funds requested:\s*unknown/i).length
-    ).toBeGreaterThan(0);
+      within(appeals)
+        .getAllByText(/^funds requested:$/i)
+        .some((node) => /unknown/i.test(node.parentElement?.textContent ?? ""))
+    ).toBe(true);
   });
 
   it("withholds donation CTA when the recorded destination is only the organization homepage (ticket 24)", () => {

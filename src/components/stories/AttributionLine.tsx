@@ -29,7 +29,7 @@ export default function AttributionLine({
     .join(", ");
   const freshness = getAttributionFreshness(attribution, referenceInstant);
   return (
-    <p className="text-sm text-slate-600">
+    <p className="text-xs leading-relaxed text-muted">
       {sourceLabel}: {sourceNames} · Published{" "}
       {formatDate(attribution.publishedAt)} · Retrieved{" "}
       {formatDate(attribution.retrievedAt)} · Last reviewed{" "}

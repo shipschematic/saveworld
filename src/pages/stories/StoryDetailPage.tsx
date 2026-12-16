@@ -6,7 +6,13 @@ import RelatedEntities from "../../components/stories/RelatedEntities";
 import SampleDataNote from "../../components/stories/SampleDataNote";
 import { statusBadgeClass } from "../../components/primitives/status-styles";
 import {
+  eyebrowClass,
+  inlineLinkClass,
+  leadTextClass,
+  metaTextClass,
   pageTitleClass,
+  primaryButtonClass,
+  secondaryButtonClass,
   sectionTitleClass,
 } from "../../components/primitives/typography";
 import {
@@ -35,6 +41,13 @@ import {
 
 const badgeClass = statusBadgeClass("neutral", "soft");
 const staleBadgeClass = statusBadgeClass("stale", "soft");
+
+const CONTENTS = [
+  { href: "#story-lead", label: "Story" },
+  { href: "#related-heading", label: "Related crisis and organizations" },
+  { href: "#media-heading", label: "Media" },
+  { href: "#editorial-heading", label: "Editorial standards" },
+] as const;
 
 export default function StoryDetailPage({
   dataset = sampleDataset,
@@ -65,23 +78,18 @@ export default function StoryDetailPage({
 
   if (!story) {
     return (
-      <div>
-        <h1 className={pageTitleClass}>Story not found</h1>
-        <p className="mt-4 max-w-prose text-lg text-slate-700">
+      <div className="pb-16">
+        <p className={eyebrowClass}>Stories</p>
+        <h1 className={`${pageTitleClass} mt-3`}>Story not found</h1>
+        <p className="mt-4 max-w-prose text-base text-body">
           No published story matches “{slug ?? ""}”. It may not exist, may not
           be published yet, or the link may be incorrect.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            to="/stories"
-            className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-          >
+          <Link to="/stories" className={primaryButtonClass}>
             Browse stories
           </Link>
-          <Link
-            to="/impact"
-            className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-5 py-2 font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-          >
+          <Link to="/impact" className={secondaryButtonClass}>
             Humanity in Action
           </Link>
         </div>
@@ -101,104 +109,158 @@ export default function StoryDetailPage({
     .filter(Boolean);
 
   return (
-    <article>
-      <nav aria-label="Breadcrumb">
-        <ol className="flex flex-wrap items-center gap-2 text-base text-slate-700">
+    <article className="pb-16">
+      <nav aria-label="Breadcrumb" className={metaTextClass}>
+        <ol className="flex flex-wrap items-center gap-2">
           <li>
-            <Link
-              to="/stories"
-              className="font-semibold text-teal-900 underline-offset-4 hover:underline"
-            >
+            <Link to="/stories" className="transition-colors hover:text-ink">
               All stories
             </Link>
           </li>
           <li aria-hidden="true">/</li>
-          <li aria-current="page" className="font-semibold text-slate-950">
+          <li aria-current="page" className="text-ink">
             {story.title}
           </li>
         </ol>
       </nav>
 
-      <SampleDataNote dataset={dataset} />
-
-      <h1 className={`mt-6 ${pageTitleClass}`}>{story.title}</h1>
-
-      <ul
-        className="mt-4 flex flex-wrap gap-2"
-        aria-label="Story classification"
-      >
-        <li className={badgeClass}>
-          Category: {STORY_CATEGORY_LABELS[story.category]}
-        </li>
-        <li className={badgeClass}>Published</li>
-        <li className={isStale ? staleBadgeClass : badgeClass}>
-          Freshness: {freshnessLabel(freshness)}
-        </li>
-      </ul>
-
-      {isStale ? (
-        <p className="mt-4 max-w-prose text-base font-semibold text-stale-text">
-          This story is stale: it was last reviewed{" "}
-          {formatDate(story.attribution.reviewedAt)} and may be outdated. Verify
-          current status at the named source before relying on it.
+      <header className="mt-6">
+        <p className={eyebrowClass}>
+          Story
+          <span aria-hidden="true" className="h-px w-6 bg-line-strong" />
+          {STORY_CATEGORY_LABELS[story.category]}
         </p>
-      ) : null}
+        <h1 className={`${pageTitleClass} mt-3 text-balance`}>{story.title}</h1>
 
-      <p className="mt-4 text-base text-slate-800">
-        Published {formatDate(story.publishedAt)} · Last reviewed{" "}
-        {formatDate(story.attribution.reviewedAt)} · Review status:{" "}
-        {freshnessLabel(freshness)}
-      </p>
-      <AttributionLine
-        attribution={story.attribution}
-        sourcesById={sourcesById}
-        now={referenceNow}
-        sourceLabel="Editorial source"
-      />
+        <ul
+          className="mt-5 flex flex-wrap gap-2"
+          aria-label="Story classification"
+        >
+          <li className={badgeClass}>
+            Category: {STORY_CATEGORY_LABELS[story.category]}
+          </li>
+          <li className={badgeClass}>Published</li>
+          <li className={isStale ? staleBadgeClass : badgeClass}>
+            Freshness: {freshnessLabel(freshness)}
+          </li>
+        </ul>
 
-      <p className="mt-6 max-w-prose text-lg text-slate-800">{story.summary}</p>
-      <div className="mt-4 max-w-prose space-y-4 text-lg text-slate-800">
-        {bodyParagraphs.map((paragraph, index) => (
-          <p key={index}>{paragraph}</p>
-        ))}
-      </div>
+        <p className={`${metaTextClass} mt-4`}>
+          Published {formatDate(story.publishedAt)} · Last reviewed{" "}
+          {formatDate(story.attribution.reviewedAt)} · Review status:{" "}
+          {freshnessLabel(freshness)}
+        </p>
 
-      <section aria-labelledby="related-heading" className="mt-10">
-        <h2 id="related-heading" className={sectionTitleClass}>
-          Related crisis and organizations
-        </h2>
-        <RelatedEntities crisis={crisis} organizations={organizations} />
-      </section>
-
-      <section aria-labelledby="media-heading" className="mt-10">
-        <h2 id="media-heading" className={sectionTitleClass}>
-          Media
-        </h2>
-        <MediaReferences
-          mediaReferences={story.mediaReferences}
-          storyTitle={story.title}
-        />
-      </section>
-
-      <section aria-labelledby="editorial-heading" className="mt-10">
-        <h2 id="editorial-heading" className={sectionTitleClass}>
-          Editorial standards
-        </h2>
-        <p className="mt-3 max-w-prose text-base text-slate-700">
-          This story is presented with dignity: no sensationalist or
-          exploitative imagery, no misleading before-and-after comparisons, and
-          media only where rights and consent are confirmed. Progress shown here
-          does not imply that the related crisis has ended — remaining
-          challenges stay visible on the{" "}
-          <Link
-            to="/impact"
-            className="font-semibold text-teal-900 underline-offset-4 hover:underline"
+        {isStale ? (
+          <p
+            role="note"
+            className="mt-3 max-w-prose text-sm font-medium text-attention-text"
           >
-            Humanity in Action
-          </Link>{" "}
-          page.
-        </p>
-      </section>
+            This story is stale: it was last reviewed{" "}
+            {formatDate(story.attribution.reviewedAt)} and may be outdated.
+            Verify current status at the named source before relying on it.
+          </p>
+        ) : null}
+
+        <div className="mt-4 border-t border-line pt-3">
+          <AttributionLine
+            attribution={story.attribution}
+            sourcesById={sourcesById}
+            now={referenceNow}
+            sourceLabel="Editorial source"
+          />
+        </div>
+
+        <SampleDataNote dataset={dataset} />
+      </header>
+
+      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-16">
+        <aside className="lg:sticky lg:top-28 lg:self-start">
+          <nav aria-label="On this page">
+            <p className={`${eyebrowClass} text-muted`}>On this page</p>
+            <ol className="mt-4 border-l border-line">
+              {CONTENTS.map((item, index) => (
+                <li key={item.href}>
+                  <a
+                    href={item.href}
+                    className="-ml-px flex min-h-11 items-center gap-3 border-l border-transparent pl-4 text-sm text-muted transition-colors hover:border-ink hover:text-ink"
+                  >
+                    <span className="data-num text-xs text-muted">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </aside>
+
+        <div className="min-w-0 max-w-[68ch]">
+          <p
+            id="story-lead"
+            className={`${leadTextClass} mt-0 scroll-mt-28 text-pretty`}
+          >
+            {story.summary}
+          </p>
+          <div className="mt-6 space-y-5 text-base leading-relaxed text-body">
+            {bodyParagraphs.map((paragraph, index) => (
+              <p key={index}>{paragraph}</p>
+            ))}
+          </div>
+
+          <section
+            aria-labelledby="related-heading"
+            className="mt-14 border-t border-line pt-8"
+          >
+            <h2
+              id="related-heading"
+              tabIndex={-1}
+              className={sectionTitleClass}
+            >
+              Related crisis and organizations
+            </h2>
+            <RelatedEntities crisis={crisis} organizations={organizations} />
+          </section>
+
+          <section
+            aria-labelledby="media-heading"
+            className="mt-14 border-t border-line pt-8"
+          >
+            <h2 id="media-heading" tabIndex={-1} className={sectionTitleClass}>
+              Media
+            </h2>
+            <MediaReferences
+              mediaReferences={story.mediaReferences}
+              storyTitle={story.title}
+            />
+          </section>
+
+          <section
+            aria-labelledby="editorial-heading"
+            className="mt-14 border-t border-line pt-8"
+          >
+            <h2
+              id="editorial-heading"
+              tabIndex={-1}
+              className={sectionTitleClass}
+            >
+              Editorial standards
+            </h2>
+            <p className="mt-4 max-w-prose text-sm leading-relaxed text-body">
+              This story is presented with dignity: no sensationalist or
+              exploitative imagery, no misleading before-and-after comparisons,
+              and media only where rights and consent are confirmed. Progress
+              shown here does not imply that the related crisis has ended —
+              remaining challenges stay visible on the{" "}
+              <Link to="/impact" className={inlineLinkClass}>
+                Humanity in Action
+              </Link>{" "}
+              page.
+            </p>
+          </section>
+        </div>
+      </div>
     </article>
   );
 }
