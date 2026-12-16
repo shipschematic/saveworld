@@ -35,6 +35,11 @@ pnpm-debug.log*
 *.tsbuildinfo
 .eslintcache
 
+# playwright
+test-results/
+playwright-report/
+blob-report/
+
 # cloudflare
 .wrangler/
 .dev.vars

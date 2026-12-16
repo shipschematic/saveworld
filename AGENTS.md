@@ -40,17 +40,28 @@ into the production foundation without an explicit decision.
 - No secrets in source control or browser bundles. Use Cloudflare bindings for secrets.
 - This file (`AGENTS.md`) is the agent entry point. Do not create a `CLAUDE.md`.
 
+## Commands
+
+- `pnpm install` — install pinned dependencies (Node 24, pnpm 12)
+- `pnpm run dev` — start the Vite dev server
+- `pnpm run typecheck` — TypeScript project check (`tsc -b`)
+- `pnpm run test` — unit/component tests (Vitest + React Testing Library)
+- `pnpm run test:e2e` — browser smoke tests (Playwright; builds and previews)
+- `pnpm run build` — production build to `dist/`
+- `pnpm run preview` — preview the production build locally
+- `pnpm run deploy:pages` — build and deploy `dist/` to Cloudflare Pages
+  project `saveworld` with Wrangler
+
 ## Pre-commit
 
 Husky + lint-staged + Prettier are set up:
 
-- `.husky/pre-commit` runs `pnpm exec lint-staged`
+- `.husky/pre-commit` runs `pnpm exec lint-staged`, then
+  `pnpm run typecheck`, then `pnpm run test`
 - `.lintstagedrc` runs Prettier on staged files
 - `.prettierrc` holds the formatting defaults
 
-There are no `typecheck` or `test` scripts yet, so the hook omits them.
-When the app scaffold adds those scripts, add `pnpm run typecheck` and
-`pnpm run test` to `.husky/pre-commit`.
+Do not bypass the hook with `--no-verify`; fix failures instead.
 
 ## Hard constraints from the specification
 

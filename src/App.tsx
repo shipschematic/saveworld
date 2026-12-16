@@ -1,0 +1,55 @@
+import { Suspense, lazy } from "react";
+import { Route, Routes, useLocation } from "react-router-dom";
+import AppShell from "./components/layout/AppShell";
+import { ErrorBoundary } from "./components/states/ErrorBoundary";
+import { LoadingState } from "./components/states/States";
+
+const HomePage = lazy(() => import("./pages/HomePage"));
+const ExplorePage = lazy(() => import("./pages/ExplorePage"));
+const CrisesPage = lazy(() => import("./pages/CrisesPage"));
+const OrganizationsPage = lazy(() => import("./pages/OrganizationsPage"));
+const NeedsPage = lazy(() => import("./pages/NeedsPage"));
+const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
+const DonatePage = lazy(() => import("./pages/DonatePage"));
+const ImpactPage = lazy(() => import("./pages/ImpactPage"));
+const StoriesPage = lazy(() => import("./pages/StoriesPage"));
+const AboutPage = lazy(() => import("./pages/AboutPage"));
+const MethodologyPage = lazy(() => import("./pages/MethodologyPage"));
+const SourcesPage = lazy(() => import("./pages/SourcesPage"));
+const SearchPage = lazy(() => import("./pages/SearchPage"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
+
+function RoutedContent() {
+  const location = useLocation();
+  return (
+    // Reset error state when navigating to a different route.
+    <ErrorBoundary key={location.pathname}>
+      <Suspense fallback={<LoadingState label="Loading page" />}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/crises" element={<CrisesPage />} />
+          <Route path="/organizations" element={<OrganizationsPage />} />
+          <Route path="/needs" element={<NeedsPage />} />
+          <Route path="/opportunities" element={<OpportunitiesPage />} />
+          <Route path="/donate" element={<DonatePage />} />
+          <Route path="/impact" element={<ImpactPage />} />
+          <Route path="/stories" element={<StoriesPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/methodology" element={<MethodologyPage />} />
+          <Route path="/sources" element={<SourcesPage />} />
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+export default function App() {
+  return (
+    <AppShell>
+      <RoutedContent />
+    </AppShell>
+  );
+}
