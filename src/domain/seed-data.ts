@@ -1383,6 +1383,12 @@ const rawDataset: DomainDataset = {
 /**
  * Parsed at import time: a malformed seed dataset fails loudly here
  * rather than rendering invented structure downstream.
+ *
+ * The `/*@__PURE__*\/` annotation lets the production bundler
+ * tree-shake this module out of the frontend bundle when no frontend
+ * code imports `sampleDataset` (ticket 13: the frontend reads the
+ * D1-backed API instead; this module remains for worker seeding and
+ * tests). Do not remove it without re-checking bundle contents.
  */
 export const sampleDataset: DomainDataset =
   /*@__PURE__*/ domainDatasetSchema.parse(rawDataset);
