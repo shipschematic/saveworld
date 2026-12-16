@@ -1,7 +1,7 @@
 # Phase 1 release verification
 
-**Ticket:** 16: Phase 1 release verification against spec acceptance criteria
-(`.scratch/save-the-world/issues/16-release-verification.md`)
+**Ticket:** [#16](https://github.com/shipschematic/saveworld/issues/16) 16:
+Phase 1 release verification against spec acceptance criteria
 
 **Worktree / commit verified:** main @ `334dff7` (Merge ticket-15), clean at
 start. **Live target:** https://saveworld.surge.sh (browser UA, Chromium via
