@@ -27,6 +27,7 @@ vi.mock("maplibre-gl", () => {
     Map: ThrowingMap,
     Marker: MockMarker,
     NavigationControl: class {},
+    ScaleControl: class {},
     AttributionControl: class {},
   };
 });
@@ -39,7 +40,7 @@ describe("CrisisMap without WebGL", () => {
       <CrisisMap
         crises={sampleDataset.crises}
         selectedCrisisId={null}
-        activeLayers={{ locations: true, areas: true }}
+        activeLayers={{ locations: true }}
         onSelectCrisis={vi.fn()}
       />
     );

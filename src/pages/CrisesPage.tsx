@@ -77,7 +77,6 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
   } = discoveryState;
   const [activeLayers, setActiveLayers] = useState<CrisisMapLayers>({
     locations: true,
-    areas: true,
   });
   const [mapBounds, setMapBounds] = useState<MapBounds | null>(null);
 
@@ -145,7 +144,6 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
 
   const activeLayerNames = [
     activeLayers.locations ? "Crisis locations" : null,
-    activeLayers.areas ? "Approximate location areas" : null,
   ].filter((name): name is string => name !== null);
 
   const selectedFreshness = selectedCrisis
@@ -202,20 +200,6 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
                 }
               />
               Crisis locations
-            </label>
-            <label className="flex items-center gap-2 text-base text-slate-800">
-              <input
-                type="checkbox"
-                className="h-5 w-5 rounded border-slate-400 accent-teal-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-                checked={activeLayers.areas}
-                onChange={(event) =>
-                  setActiveLayers((prev) => ({
-                    ...prev,
-                    areas: event.target.checked,
-                  }))
-                }
-              />
-              Approximate location areas
             </label>
           </div>
           <p aria-live="polite" className="mt-2 text-sm text-slate-700">
