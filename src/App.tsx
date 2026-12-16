@@ -16,6 +16,9 @@ const OrganizationProfilePage = lazy(
 );
 const NeedsPage = lazy(() => import("./pages/NeedsPage"));
 const OpportunitiesPage = lazy(() => import("./pages/OpportunitiesPage"));
+const OpportunityDetailPage = lazy(
+  () => import("./pages/opportunities/OpportunityDetailPage")
+);
 const DonatePage = lazy(() => import("./pages/donate/DonatePage"));
 const ImpactPage = lazy(() => import("./pages/ImpactPage"));
 const StoriesPage = lazy(() => import("./pages/StoriesPage"));
@@ -43,6 +46,10 @@ function RoutedContent() {
           />
           <Route path="/needs" element={<NeedsPage />} />
           <Route path="/opportunities" element={<OpportunitiesPage />} />
+          <Route
+            path="/opportunities/:slug"
+            element={<OpportunityDetailPage />}
+          />
           <Route path="/donate" element={<DonatePage />} />
           <Route path="/impact" element={<ImpactPage />} />
           <Route path="/stories" element={<StoriesPage />} />
