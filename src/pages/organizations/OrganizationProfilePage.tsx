@@ -6,6 +6,7 @@ import {
   crisisRoleLabel,
   crisisStatusLabel,
   formatDate,
+  humanLabel,
   impactCategoryLabel,
   impactVerificationLabel,
   needCategoryLabel,
@@ -30,6 +31,7 @@ import type {
   MoneyAmount,
   Organization,
   ReportedQuantity,
+  TrustAssessment,
 } from "../../domain";
 
 function quantityText(q: ReportedQuantity): string {
@@ -45,6 +47,51 @@ function moneyText(m: MoneyAmount | null): string {
     return `Unknown — not asserted in this dataset (${m.currency})`;
   }
   return `${m.amount} ${m.currency} (${m.status})`;
+}
+
+/** Spec §4.9 classification definitions, shown so a label never stands alone. */
+const CLASSIFICATION_MEANINGS: Record<
+  TrustAssessment["classification"],
+  string
+> = {
+  VERIFIED:
+    "VERIFIED means established identity and credible independent evidence of registration, accountability and relevant operational activity. The evidence basis for this specific assessment is shown below — read it before relying on this classification.",
+  REVIEWED:
+    "REVIEWED means credible identity, documentation and evidence of operations, but potentially less extensive independent verification or financial reporting. The evidence basis for this specific assessment is shown below — read it before relying on this classification.",
+  UNVERIFIED:
+    "UNVERIFIED means insufficient evidence to establish an acceptable trust level. UNVERIFIED organizations are not presented as trusted donation destinations and must not receive trusted donation recommendations.",
+};
+
+/**
+ * Evidence basis for the current assessment, derived from the kind of the
+ * sources behind its recorded evidence — never from the classification
+ * alone. A platform-editorial basis is labelled as this platform's own
+ * editorial assessment, never as independent verification.
+ */
+function assessmentEvidenceBasis(
+  dataset: DomainDataset,
+  assessment: TrustAssessment
+): string {
+  if (assessment.evidenceIds.length === 0) {
+    return "No supporting evidence recorded for this assessment.";
+  }
+  const sourceKinds = new Map<string, string>();
+  for (const evidenceId of assessment.evidenceIds) {
+    const record = dataset.evidenceRecords.find((e) => e.id === evidenceId);
+    if (!record) continue;
+    const source = dataset.sources.find((src) => src.id === record.sourceId);
+    if (source)
+      sourceKinds.set(source.sourceType, humanLabel(source.sourceType));
+  }
+  if (sourceKinds.size === 0) {
+    return "Evidence basis could not be resolved from the recorded evidence references in this dataset — not presented as independent verification.";
+  }
+  if (sourceKinds.has("platform-editorial")) {
+    return dataset.kind === "sample"
+      ? "Sample editorial assessment (platform-editorial source kind) — this classification rests on SAVE THE WORLD's own editorial assessment for this sample dataset, not independent verification. Re-verify at the official source before relying on it."
+      : "Platform-editorial assessment (platform-editorial source kind) — this classification rests on SAVE THE WORLD's own editorial assessment, not independent verification.";
+  }
+  return `Evidence basis: ${[...sourceKinds.values()].join(", ")} source kind(s) — see Supporting evidence below for the source, publisher and official-source status of each item.`;
 }
 
 function EvidenceList({
@@ -67,12 +114,14 @@ function EvidenceList({
       <ul className="mt-2 list-disc space-y-2 pl-5 text-base text-slate-700">
         {records.map((ev) => {
           const source = dataset.sources.find((s) => s.id === ev.sourceId);
+          const sourceText = source
+            ? `Source: ${source.name}; source kind: ${humanLabel(source.sourceType)}; publisher: ${source.publisher}; official source: ${source.isOfficialSource ? "Yes" : "No"}`
+            : `Source: ${ev.sourceId}; source kind: Not recorded`;
           return (
             <li key={ev.id}>
               <span>{ev.claim}</span>{" "}
               <span className="text-slate-600">
-                (Source: {source ? source.name : ev.sourceId}; published{" "}
-                {formatDate(ev.publishedAt)}; retrieved{" "}
+                ({sourceText}; published {formatDate(ev.publishedAt)}; retrieved{" "}
                 {formatDate(ev.retrievedAt)}; verification:{" "}
                 {ev.verificationStatus}; confidence: {ev.confidence})
               </span>{" "}
@@ -223,8 +272,36 @@ export default function OrganizationProfilePage({
         </p>
       ) : null}
 
+      <nav
+        aria-label="On this page"
+        className="mt-8 max-w-prose rounded-md border border-slate-300 px-4 py-3"
+      >
+        <p className="text-sm font-semibold text-slate-900">On this page</p>
+        <ul className="mt-2 space-y-1 text-base">
+          {[
+            ["#trust-heading", "Trust classification"],
+            ["#identity-heading", "Identity, programmes and accountability"],
+            ["#crises-heading", "Related crises and crisis relevance"],
+            ["#appeals-heading", "Donation appeals"],
+          ].map(([href, label]) => (
+            <li key={href}>
+              <a
+                href={href}
+                className="inline-flex min-h-11 items-center font-semibold text-teal-900 underline underline-offset-2"
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
       <section aria-labelledby="trust-heading" className="mt-10">
-        <h2 id="trust-heading" className="text-2xl font-bold text-slate-900">
+        <h2
+          id="trust-heading"
+          tabIndex={-1}
+          className="text-2xl font-bold text-slate-900"
+        >
           Trust classification
         </h2>
         <p className="mt-2 max-w-prose text-base text-slate-700">
@@ -236,13 +313,21 @@ export default function OrganizationProfilePage({
           <p className="mt-3 max-w-prose text-base text-slate-700">
             No trust assessment is on record for this organization. Without a
             current assessment it is treated as UNVERIFIED for donation purposes
-            and is not presented as a trusted donation destination.
+            and is not presented as a trusted donation destination. UNVERIFIED
+            means insufficient evidence to establish an acceptable trust level,
+            and such organizations must not receive trusted donation
+            recommendations.
           </p>
         ) : (
           <>
             <DefinitionList
               items={[
                 ["Classification", assessment.classification],
+                [
+                  "Classification meaning",
+                  CLASSIFICATION_MEANINGS[assessment.classification] ??
+                    assessment.classification,
+                ],
                 ["Assessed", formatDate(assessment.assessedAt)],
                 [
                   "Last reviewed",
@@ -253,6 +338,18 @@ export default function OrganizationProfilePage({
                   assessment.reviewExpiresAt
                     ? formatDate(assessment.reviewExpiresAt)
                     : "No expiry date recorded",
+                ],
+                [
+                  "Assessment state",
+                  expired
+                    ? `Expired on ${formatDate(assessment.reviewExpiresAt)} — historical classification only; not currently presented as a trusted donation destination`
+                    : assessment.reviewExpiresAt
+                      ? `Current — review expires ${formatDate(assessment.reviewExpiresAt)}`
+                      : "No expiry date recorded in this dataset",
+                ],
+                [
+                  "Evidence basis",
+                  assessmentEvidenceBasis(dataset, assessment),
                 ],
                 ["Reviewer", assessment.reviewer],
                 [
@@ -280,6 +377,11 @@ export default function OrganizationProfilePage({
               dataset={dataset}
               evidenceIds={assessment.evidenceIds}
             />
+            <p className="mt-3 max-w-prose text-base text-slate-700">
+              The verification status of each evidence item is shown above.
+              Reported evidence is not independently verified unless an item is
+              explicitly labelled independently verified.
+            </p>
             {assessment.evidenceIds.length === 0 ? (
               <p className="mt-3 text-base text-slate-700">
                 No supporting evidence is recorded for this assessment.
@@ -305,7 +407,11 @@ export default function OrganizationProfilePage({
       </section>
 
       <section aria-labelledby="identity-heading" className="mt-10">
-        <h2 id="identity-heading" className="text-2xl font-bold text-slate-900">
+        <h2
+          id="identity-heading"
+          tabIndex={-1}
+          className="text-2xl font-bold text-slate-900"
+        >
           Identity, programmes and accountability
         </h2>
         <DefinitionList
@@ -388,32 +494,41 @@ export default function OrganizationProfilePage({
           Reported outcomes
         </h3>
         {impacts.length > 0 ? (
-          <ul className="mt-2 space-y-4">
-            {impacts.map((impact) => (
-              <li
-                key={impact.id}
-                className="rounded-md border border-slate-300 p-4"
-              >
-                <p className="font-semibold text-slate-900">
-                  {impact.programmeName}
-                </p>
-                <p className="mt-1 text-base text-slate-700">
-                  Category: {impactCategoryLabel(impact.category)} ·
-                  Verification:{" "}
-                  {impactVerificationLabel(impact.verificationStatus)} ·
-                  Reporting period:{" "}
-                  {formatDate(impact.reportingPeriod.startsAt)} to{" "}
-                  {formatDate(impact.reportingPeriod.endsAt)}
-                </p>
-                <p className="mt-1 text-base text-slate-700">
-                  Reported result quantity: {quantityText(impact.result)}
-                </p>
-                <p className="mt-1 text-base text-slate-700">
-                  {impact.remainingChallenges}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p className="mt-2 max-w-prose text-base text-slate-700">
+              Verification is shown for each outcome below.
+              organization-reported outcomes are the organization's own
+              reporting and are not independently verified;
+              independently-verified outcomes are labelled as such on their
+              card.
+            </p>
+            <ul className="mt-2 space-y-4">
+              {impacts.map((impact) => (
+                <li
+                  key={impact.id}
+                  className="rounded-md border border-slate-300 p-4"
+                >
+                  <p className="font-semibold text-slate-900">
+                    {impact.programmeName}
+                  </p>
+                  <p className="mt-1 text-base text-slate-700">
+                    Category: {impactCategoryLabel(impact.category)} ·
+                    Verification:{" "}
+                    {impactVerificationLabel(impact.verificationStatus)} ·
+                    Reporting period:{" "}
+                    {formatDate(impact.reportingPeriod.startsAt)} to{" "}
+                    {formatDate(impact.reportingPeriod.endsAt)}
+                  </p>
+                  <p className="mt-1 text-base text-slate-700">
+                    Reported result quantity: {quantityText(impact.result)}
+                  </p>
+                  <p className="mt-1 text-base text-slate-700">
+                    {impact.remainingChallenges}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
           <p className="mt-2 text-base text-slate-700">
             No reported outcomes are recorded in this dataset. Absence of a
@@ -423,7 +538,11 @@ export default function OrganizationProfilePage({
       </section>
 
       <section aria-labelledby="crises-heading" className="mt-10">
-        <h2 id="crises-heading" className="text-2xl font-bold text-slate-900">
+        <h2
+          id="crises-heading"
+          tabIndex={-1}
+          className="text-2xl font-bold text-slate-900"
+        >
           Related crises and crisis relevance
         </h2>
         <p className="mt-2 max-w-prose text-base text-slate-700">
@@ -435,9 +554,10 @@ export default function OrganizationProfilePage({
         </p>
         {relationships.length === 0 ? (
           <p className="mt-3 max-w-prose text-base text-slate-700">
-            No crisis relationship is documented for this organization in this
-            dataset. That is not evidence that the organization is absent from
-            any crisis or that no need exists.
+            No documented crisis role in this dataset: no crisis relationship is
+            documented for this organization in this dataset. That is not
+            evidence that the organization is absent from any crisis or that no
+            need exists.
           </p>
         ) : (
           <ul className="mt-4 space-y-4">
@@ -486,7 +606,11 @@ export default function OrganizationProfilePage({
       </section>
 
       <section aria-labelledby="appeals-heading" className="mt-10">
-        <h2 id="appeals-heading" className="text-2xl font-bold text-slate-900">
+        <h2
+          id="appeals-heading"
+          tabIndex={-1}
+          className="text-2xl font-bold text-slate-900"
+        >
           Donation appeals
         </h2>
         {appeals.length === 0 ? (

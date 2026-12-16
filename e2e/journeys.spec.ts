@@ -71,6 +71,25 @@ test("MATCH: organization trust and crisis relevance are separate axes", async (
   await expect(
     page.getByRole("link", { name: /Sudan conflict/i }).first()
   ).toBeVisible();
+  // Trust transparency: basis kind and sample-editorial labelling are text,
+  // and the long profile offers section navigation on the same axis.
+  await expect(
+    page.getByText(/sample editorial assessment/i).first()
+  ).toBeVisible();
+  await expect(
+    page.getByText(/not independent verification/i).first()
+  ).toBeVisible();
+  await expect(
+    page.getByText(/source kind: Platform editorial/i).first()
+  ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: /on this page/i })
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: /on this page/i })
+    .getByRole("link", { name: /trust classification/i })
+    .click();
+  await expect(page).toHaveURL(/#trust-heading$/);
 });
 
 test("MATCH: under-addressed need discovery shows evidence labels, no score", async ({

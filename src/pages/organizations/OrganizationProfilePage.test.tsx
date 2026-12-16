@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import App from "../../App";
@@ -170,6 +170,129 @@ describe("organization profile", () => {
         /not presented as a trusted donation|no longer presented as trusted/i
       )
     ).toBeInTheDocument();
+  });
+
+  it("trust transparency: classification meaning, sample-editorial basis, source kind, current expiry state", () => {
+    renderProfile("world-food-programme");
+    // Classification meaning (spec §4.9 definitions).
+    expect(
+      screen.getByText(
+        /Established identity and credible independent evidence of registration, accountability/i
+      )
+    ).toBeInTheDocument();
+    // Sample-editorial basis labelled as such, never as independent verification.
+    expect(
+      screen.getByText(/sample editorial assessment/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/not independent verification/i)
+    ).toBeInTheDocument();
+    // Evidence source kind shown in context for the current assessment.
+    expect(
+      screen.getAllByText(/source kind: Platform editorial/i).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/publisher: SAVE THE WORLD editorial team/i).length
+    ).toBeGreaterThan(0);
+    // Assessed / review expiry dates and explicit (text) expiry state.
+    expect(screen.getAllByText(/1 December 2026/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Current — review expires 1 December 2026/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/SAVE THE WORLD editorial team \(sample assessment\)/)
+    ).toBeInTheDocument();
+    // Organization-reported outcomes kept distinct from independently verified.
+    expect(
+      screen.getByText(/organization-reported.*not independently verified/i)
+    ).toBeInTheDocument();
+  });
+
+  it("trust transparency: non-editorial evidence source kind is shown, not labelled sample-editorial", () => {
+    const withOfficialEvidence: DomainDataset = {
+      ...sampleDataset,
+      trustAssessments: sampleDataset.trustAssessments.map((a) =>
+        a.organizationId === "org-wfp"
+          ? { ...a, reviewer: "Independent trust reviewer" }
+          : a
+      ),
+      evidenceRecords: sampleDataset.evidenceRecords.map((e) =>
+        e.id === "ev-wfp-trust" ? { ...e, sourceId: "src-wfp" } : e
+      ),
+    };
+    renderProfile("world-food-programme", withOfficialEvidence, now);
+    expect(
+      screen.getAllByText(/source kind: Intergovernmental/i).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByText(/sample editorial assessment —/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("trust transparency: expired assessment renders expired state in text, historical classification only", () => {
+    const expired: DomainDataset = {
+      ...sampleDataset,
+      trustAssessments: sampleDataset.trustAssessments.map((a) =>
+        a.organizationId === "org-wfp"
+          ? { ...a, reviewExpiresAt: "2026-06-10T00:00:00.000Z" }
+          : a
+      ),
+    };
+    renderProfile("world-food-programme", expired, now);
+    expect(
+      screen.getByText(
+        /Expired on 10 June 2026 — historical classification only/i
+      )
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Assessment expired/i).length).toBeGreaterThan(
+      0
+    );
+    expect(
+      screen.getByText(
+        /historical classification above is shown for\s+transparency only/i
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("trust transparency: UNVERIFIED meaning shown, never presented as trusted donation destination", () => {
+    renderProfile("example-community-relief-collective");
+    expect(
+      screen.getByText(
+        /Insufficient evidence to establish an acceptable trust level/i
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/must not receive trusted donation recommendations/i)
+    ).toBeInTheDocument();
+  });
+
+  it("trust transparency: WHO states no documented crisis role in this dataset", () => {
+    renderProfile("world-health-organization");
+    expect(
+      screen.getByText(/no documented crisis role in this dataset/i)
+    ).toBeInTheDocument();
+  });
+
+  it("long profile gains section navigation to each section", () => {
+    renderProfile("world-food-programme");
+    const nav = screen.getByRole("navigation", {
+      name: /on this page|profile sections/i,
+    });
+    expect(nav).toBeInTheDocument();
+    const links = within(nav).getAllByRole("link");
+    const hrefs = links.map((l) => l.getAttribute("href"));
+    expect(hrefs).toContain("#trust-heading");
+    expect(hrefs).toContain("#identity-heading");
+    expect(hrefs).toContain("#crises-heading");
+    expect(hrefs).toContain("#appeals-heading");
+    for (const id of [
+      "trust-heading",
+      "identity-heading",
+      "crises-heading",
+      "appeals-heading",
+    ]) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
   });
 
   it("unknown slug shows organization not-found with link back to directory", () => {
