@@ -6,8 +6,11 @@ import {
   PARTICIPATION_MODES,
   sampleDataset,
 } from "../../domain";
-import type { DomainDataset } from "../../domain";
-import { getCurrentTrustAssessment } from "../../domain";
+import type { DomainDataset, ReferenceInstantInput } from "../../domain";
+import {
+  getCurrentTrustAssessment,
+  resolveReferenceInstant,
+} from "../../domain";
 import TrustBadge from "../../components/organizations/TrustBadge";
 import OpportunityApplicationCallout from "../../components/opportunities/OpportunityApplicationCallout";
 import {
@@ -25,7 +28,7 @@ import {
 
 interface Props {
   dataset?: DomainDataset;
-  now?: Date;
+  now?: ReferenceInstantInput;
 }
 
 function sameValues(a: string[], b: string[]): boolean {
@@ -34,8 +37,9 @@ function sameValues(a: string[], b: string[]): boolean {
 
 export default function OpportunitiesDirectoryPage({
   dataset = sampleDataset,
-  now = new Date(),
+  now,
 }: Props) {
+  const referenceInstant = resolveReferenceInstant(now);
   const [filters, setFilters] = useState<OpportunityDirectoryFilters>(() =>
     createDefaultOpportunityDirectoryFilters()
   );
@@ -422,7 +426,7 @@ export default function OpportunitiesDirectoryPage({
                   opportunity,
                   organization,
                   assessments: dataset.trustAssessments,
-                  now,
+                  now: referenceInstant,
                 });
                 const safetyNotes = opportunitySafetyNotes(
                   opportunity,
@@ -490,7 +494,10 @@ export default function OpportunitiesDirectoryPage({
                         : "Not specified"}
                     </p>
                     <div className="mt-3">
-                      <TrustBadge assessment={assessment} now={now} />
+                      <TrustBadge
+                        assessment={assessment}
+                        now={referenceInstant}
+                      />
                     </div>
                     {safetyNotes.length > 0 ? (
                       <ul className="mt-3 list-disc pl-5 text-sm text-slate-800">

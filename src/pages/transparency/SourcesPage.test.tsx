@@ -7,7 +7,7 @@ import { sampleDataset } from "../../domain";
 function renderSources() {
   return render(
     <MemoryRouter initialEntries={["/sources"]}>
-      <SourcesPage dataset={sampleDataset} />
+      <SourcesPage dataset={sampleDataset} now={sampleDataset.capturedAt} />
     </MemoryRouter>
   );
 }

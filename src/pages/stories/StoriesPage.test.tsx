@@ -8,7 +8,10 @@ function renderStories(dataset: DomainDataset = sampleDataset) {
   return render(
     <MemoryRouter initialEntries={["/stories"]}>
       <Routes>
-        <Route path="/stories" element={<StoriesPage dataset={dataset} />} />
+        <Route
+          path="/stories"
+          element={<StoriesPage dataset={dataset} now={dataset.capturedAt} />}
+        />
       </Routes>
     </MemoryRouter>
   );

@@ -1,7 +1,11 @@
 import { Link, useParams } from "react-router-dom";
-import { sampleDataset } from "../../domain";
+import {
+  getCurrentTrustAssessment,
+  resolveReferenceInstant,
+  sampleDataset,
+  type ReferenceInstantInput,
+} from "../../domain";
 import type { DomainDataset } from "../../domain";
-import { getCurrentTrustAssessment } from "../../domain";
 import TrustBadge from "../../components/organizations/TrustBadge";
 import { formatDate } from "../../components/organizations/organization-labels";
 import OpportunityApplicationCallout from "../../components/opportunities/OpportunityApplicationCallout";
@@ -18,13 +22,14 @@ import {
 
 interface Props {
   dataset?: DomainDataset;
-  now?: Date;
+  now?: ReferenceInstantInput;
 }
 
 export default function OpportunityDetailPage({
   dataset = sampleDataset,
-  now = new Date(),
+  now,
 }: Props) {
+  const referenceInstant = resolveReferenceInstant(now);
   const { slug } = useParams();
   const opportunity = dataset.opportunities.find((opp) => opp.slug === slug);
 
@@ -64,7 +69,7 @@ export default function OpportunityDetailPage({
     opportunity,
     organization,
     assessments: dataset.trustAssessments,
-    now,
+    now: referenceInstant,
   });
   const safetyNotes = opportunitySafetyNotes(opportunity, organization?.name);
   const sources = opportunity.attribution.sourceIds
@@ -122,7 +127,7 @@ export default function OpportunityDetailPage({
           )}
         </p>
         <div className="mt-2">
-          <TrustBadge assessment={assessment} now={now} />
+          <TrustBadge assessment={assessment} now={referenceInstant} />
         </div>
         <p className="mt-2 text-sm text-slate-700">
           Listing verification:{" "}

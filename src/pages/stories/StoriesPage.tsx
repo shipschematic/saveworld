@@ -9,9 +9,11 @@ import {
   freshnessLabel,
 } from "../../components/stories/story-labels";
 import {
-  getAttributionFreshness,
+  getAttributionFreshnessAtReferenceInstant,
+  resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
+  type ReferenceInstantInput,
 } from "../../domain";
 
 /**
@@ -34,9 +36,9 @@ export default function StoriesPage({
   now,
 }: {
   dataset?: DomainDataset;
-  now?: string;
+  now?: ReferenceInstantInput;
 }) {
-  const referenceNow = now ?? dataset.capturedAt;
+  const referenceNow = resolveReferenceInstant(now);
 
   const sourcesById = useMemo(
     () => new Map(dataset.sources.map((s) => [s.id, s])),
@@ -103,7 +105,7 @@ export default function StoriesPage({
       ) : (
         <ul className="mt-8 space-y-6">
           {publishedStories.map((story) => {
-            const freshness = getAttributionFreshness(
+            const freshness = getAttributionFreshnessAtReferenceInstant(
               story.attribution,
               referenceNow
             );

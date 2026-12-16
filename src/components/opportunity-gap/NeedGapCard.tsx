@@ -1,5 +1,10 @@
 import { Link } from "react-router-dom";
-import { getAttributionFreshness, type Source } from "../../domain/index";
+import {
+  getAttributionFreshnessAtReferenceInstant,
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
+  type Source,
+} from "../../domain/index";
 import { appealStatusLabel } from "../organizations/organization-labels";
 import {
   appealHasReliableFigures,
@@ -104,11 +109,15 @@ export default function NeedGapCard({
   sourcesById,
 }: {
   view: NeedGapView;
-  now: string;
+  now?: ReferenceInstantInput;
   sourcesById: ReadonlyMap<string, Source>;
 }) {
+  const referenceInstant = resolveReferenceInstant(now);
   const { need, crisis, assessment } = view;
-  const freshness = getAttributionFreshness(need.attribution, now);
+  const freshness = getAttributionFreshnessAtReferenceInstant(
+    need.attribution,
+    referenceInstant
+  );
   const missingItems = missingEvidenceItems(assessment);
   const sourceNames = need.attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)

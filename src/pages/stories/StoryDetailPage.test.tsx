@@ -10,7 +10,9 @@ function renderStory(slug: string, dataset: DomainDataset = sampleDataset) {
       <Routes>
         <Route
           path="/stories/:slug"
-          element={<StoryDetailPage dataset={dataset} />}
+          element={
+            <StoryDetailPage dataset={dataset} now={dataset.capturedAt} />
+          }
         />
       </Routes>
     </MemoryRouter>

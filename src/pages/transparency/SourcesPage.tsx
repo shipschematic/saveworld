@@ -1,5 +1,10 @@
 import { Link } from "react-router-dom";
-import { computeFreshness, sampleDataset } from "../../domain";
+import {
+  computeFreshnessAtReferenceInstant,
+  resolveReferenceInstant,
+  sampleDataset,
+  type ReferenceInstantInput,
+} from "../../domain";
 import type { DomainDataset, EvidenceRecord, Source } from "../../domain";
 import { formatDate } from "../../components/organizations/organization-labels";
 import {
@@ -33,10 +38,10 @@ function DefinitionList({ items }: { items: Array<[string, string]> }) {
 
 function SourceCard({
   source,
-  dataset,
+  referenceInstant,
 }: {
   source: Source;
-  dataset: DomainDataset;
+  referenceInstant: Date;
 }) {
   const a = source.attribution;
   return (
@@ -72,9 +77,9 @@ function SourceCard({
         Attribution for this registry entry — published{" "}
         {formatDate(a.publishedAt)}; retrieved {formatDate(a.retrievedAt)}; last
         reviewed {formatDate(a.reviewedAt)}; confidence {a.confidence};
-        freshness at dataset capture:{" "}
-        {computeFreshness(a.reviewedAt, dataset.capturedAt)}. Attribution source
-        IDs: {a.sourceIds.join(", ")}.
+        freshness:{" "}
+        {computeFreshnessAtReferenceInstant(a.reviewedAt, referenceInstant)}.
+        Attribution source IDs: {a.sourceIds.join(", ")}.
       </p>
     </li>
   );
@@ -125,9 +130,12 @@ function EvidenceCard({
 
 export default function SourcesPage({
   dataset = sampleDataset,
+  now,
 }: {
   dataset?: DomainDataset;
+  now?: ReferenceInstantInput;
 }) {
+  const referenceInstant = resolveReferenceInstant(now);
   const evidenceSortedByPublication = [...dataset.evidenceRecords].sort(
     (x, y) => x.publishedAt.localeCompare(y.publishedAt)
   );
@@ -180,7 +188,11 @@ export default function SourcesPage({
         ) : (
           <ul className="mt-4 space-y-4">
             {dataset.sources.map((source) => (
-              <SourceCard key={source.id} source={source} dataset={dataset} />
+              <SourceCard
+                key={source.id}
+                source={source}
+                referenceInstant={referenceInstant}
+              />
             ))}
           </ul>
         )}

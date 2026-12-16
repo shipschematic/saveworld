@@ -1,6 +1,8 @@
 import {
   assessOpportunityGap,
-  isTrustedDonationOrganization,
+  isTrustedDonationOrganizationAtReferenceInstant,
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
   type Crisis,
   type DomainDataset,
   type DonationAppeal,
@@ -48,9 +50,9 @@ function publishedById<T extends { id: string; publicationStatus: string }>(
  */
 export function buildNeedGapViews(
   dataset: DomainDataset,
-  now: Date | string
+  now?: ReferenceInstantInput
 ): NeedGapView[] {
-  const nowDate = now instanceof Date ? now : new Date(now);
+  const referenceInstant = resolveReferenceInstant(now);
   const crisesById = publishedById(dataset.crises);
   const organizationsById = publishedById(dataset.organizations);
 
@@ -91,10 +93,10 @@ export function buildNeedGapViews(
       if (appeal.crisisId !== need.crisisId) return false;
       const organization = organizationsById.get(appeal.organizationId);
       if (!organization) return false;
-      return isTrustedDonationOrganization(
+      return isTrustedDonationOrganizationAtReferenceInstant(
         organization,
         dataset.trustAssessments,
-        nowDate
+        referenceInstant
       );
     });
 

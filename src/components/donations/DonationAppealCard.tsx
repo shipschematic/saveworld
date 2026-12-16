@@ -1,5 +1,9 @@
 import { Link } from "react-router-dom";
-import { getAttributionFreshness } from "../../domain";
+import {
+  getAttributionFreshnessAtReferenceInstant,
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
+} from "../../domain";
 import type { MoneyAmount, Source } from "../../domain";
 import TrustBadge from "../organizations/TrustBadge";
 import {
@@ -57,13 +61,17 @@ export default function DonationAppealCard({
 }: {
   entry: DonationAppealEntry;
   sourcesById: ReadonlyMap<string, Source>;
-  now: Date;
+  now?: ReferenceInstantInput;
 }) {
+  const referenceInstant = resolveReferenceInstant(now);
   const { appeal, organization, crisis } = entry;
   const sourceNames = appeal.attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)
     .join(", ");
-  const freshness = getAttributionFreshness(appeal.attribution, now);
+  const freshness = getAttributionFreshnessAtReferenceInstant(
+    appeal.attribution,
+    referenceInstant
+  );
 
   return (
     <article className="rounded-lg border border-slate-300 bg-white px-5 py-4 shadow-sm">
@@ -99,7 +107,7 @@ export default function DonationAppealCard({
       ) : null}
 
       <p className="mt-2 flex flex-wrap items-center gap-2">
-        <TrustBadge assessment={entry.trustAssessment} now={now} />
+        <TrustBadge assessment={entry.trustAssessment} now={referenceInstant} />
       </p>
       <p className="mt-1 text-sm text-slate-700">
         Trust classification describes the organization only; it says nothing

@@ -5,8 +5,10 @@ import {
   URGENCY_LEVELS,
   applyNeedFilters,
   createDefaultFilters,
+  resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
+  type ReferenceInstantInput,
   type NeedCategory,
   type NeedFilters,
   type ResponsePhase,
@@ -24,7 +26,7 @@ import NeedGapCard from "../../components/opportunity-gap/NeedGapCard";
 
 export interface NeedsPageProps {
   dataset?: DomainDataset;
-  now?: string;
+  now?: ReferenceInstantInput;
 }
 
 const legendClass = "text-sm font-semibold text-slate-900";
@@ -41,7 +43,7 @@ export default function NeedsPage({
   dataset = sampleDataset,
   now: nowProp,
 }: NeedsPageProps) {
-  const now = nowProp ?? dataset.capturedAt;
+  const now = resolveReferenceInstant(nowProp);
 
   const [needFilters, setNeedFilters] = useState<NeedFilters>(
     () => createDefaultFilters().needs
