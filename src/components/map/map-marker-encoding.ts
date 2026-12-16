@@ -15,6 +15,13 @@ import {
 
 export const MAP_MARKER_BASE_SIZE_PX = 32;
 
+/**
+ * Minimum marker touch-target size in CSS pixels (ticket 39). The
+ * severity-sized visual circle stays below this for lower severities;
+ * the surrounding button hit area never drops under 44px.
+ */
+export const MAP_MARKER_MIN_TOUCH_TARGET_PX = 44;
+
 export function mapMarkerSizePx(level: Crisis["severity"]["level"]): number {
   return Math.round(MAP_MARKER_BASE_SIZE_PX * severityMarkerScale(level));
 }
@@ -75,6 +82,9 @@ export function mapMarkerStyle(
     `font-size:${fontSize}px`,
     "font-weight:700",
     "line-height:1",
+    "display:inline-flex",
+    "align-items:center",
+    "justify-content:center",
     "cursor:pointer",
     "padding:0",
   ].join(";");

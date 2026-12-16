@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { getAttributionFreshness } from "../../domain/index";
@@ -11,7 +11,12 @@ import {
 } from "./map-helpers";
 import type { MapBounds } from "./map-helpers";
 import { CATEGORY_MARKER_ENCODING } from "../globe/marker-encoding";
-import { mapMarkerAccessibleName, mapMarkerStyle } from "./map-marker-encoding";
+import {
+  MAP_MARKER_MIN_TOUCH_TARGET_PX,
+  mapMarkerAccessibleName,
+  mapMarkerStyle,
+} from "./map-marker-encoding";
+import { usePrefersReducedMotion } from "../globe/webgl";
 
 /**
  * Operational map (ticket 04, spec §4.4C; encoding per ticket 35):
@@ -65,7 +70,27 @@ const containerClassName = (expanded: boolean): string =>
 const mapControlButtonClassName =
   "inline-flex min-h-11 items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-teal-900 shadow ring-1 ring-slate-300 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800";
 
-/** Write one crisis's encoding (name, pressed state, glyph, style, title) onto a marker element. */
+/**
+ * Marker styles owned by this component (ticket 39): the focus ring
+ * lives on the hit-area button (so it never fights the visual span's
+ * inline status outline), and vendor MapLibre control buttons are
+ * enlarged from their 29px default to 44px touch targets.
+ */
+const CRISIS_MAP_STYLE = [
+  ".crisis-map-marker:focus-visible{outline:3px solid #0f766e;outline-offset:2px}",
+  ".crisis-map-marker:focus:not(:focus-visible){outline:none}",
+  ".maplibregl-ctrl button{min-width:44px;min-height:44px}",
+].join("\n");
+
+/**
+ * Write one crisis's encoding (name, pressed state, glyph, style, title)
+ * onto a marker element.
+ *
+ * The element is a >=44px transparent hit-area button (ticket 39);
+ * the severity-sized visual circle is an `aria-hidden` span inside it,
+ * so marker size keeps encoding severity while the touch target meets
+ * 44px. Accessible-name fields are unchanged from ticket 35.
+ */
 function applyMarkerEncoding(
   element: HTMLButtonElement,
   crisis: Crisis,
@@ -76,8 +101,28 @@ function applyMarkerEncoding(
 ): void {
   element.setAttribute("aria-label", label);
   element.setAttribute("aria-pressed", selected ? "true" : "false");
-  element.style.cssText = mapMarkerStyle(crisis, { selected, stale });
-  element.textContent = CATEGORY_MARKER_ENCODING[crisis.category].glyph;
+  element.classList.add("crisis-map-marker");
+  const min = MAP_MARKER_MIN_TOUCH_TARGET_PX;
+  element.style.cssText = [
+    `min-width:${min}px`,
+    `min-height:${min}px`,
+    "display:inline-flex",
+    "align-items:center",
+    "justify-content:center",
+    "background:transparent",
+    "border:0",
+    "padding:0",
+    "cursor:pointer",
+  ].join(";");
+  let visual = element.querySelector<HTMLElement>("[data-map-marker-visual]");
+  if (!visual) {
+    visual = document.createElement("span");
+    visual.dataset.mapMarkerVisual = "";
+    visual.setAttribute("aria-hidden", "true");
+    element.appendChild(visual);
+  }
+  visual.style.cssText = mapMarkerStyle(crisis, { selected, stale });
+  visual.textContent = CATEGORY_MARKER_ENCODING[crisis.category].glyph;
   element.title = title;
 }
 
@@ -101,7 +146,14 @@ export default function CrisisMap({
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [bounds, setBounds] = useState<MapBounds | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const reducedMotionRef = useRef(false);
+  const expandedWrapperRef = useRef<HTMLDivElement | null>(null);
+  const expandButtonRef = useRef<HTMLButtonElement | null>(null);
+  const shrinkButtonRef = useRef<HTMLButtonElement | null>(null);
+  const wasExpandedRef = useRef(false);
 
+  reducedMotionRef.current = reducedMotion;
   crisesRef.current = crises;
   onBoundsChangeRef.current = onBoundsChange;
   onSelectCrisisRef.current = onSelectCrisis;
@@ -161,7 +213,11 @@ export default function CrisisMap({
               [initial.west, initial.south],
               [initial.east, initial.north],
             ],
-            { padding: 24 }
+            {
+              padding: 24,
+              // Instant under reduced motion (ticket 39, ISSUE-024).
+              duration: reducedMotionRef.current ? 0 : undefined,
+            }
           );
         } catch {
           // Keep the default world view.
@@ -257,10 +313,17 @@ export default function CrisisMap({
     );
     if (!crisis) return;
     try {
-      map.flyTo({
-        center: [crisis.location.longitude, crisis.location.latitude],
-        zoom: 3,
-      });
+      const center: [number, number] = [
+        crisis.location.longitude,
+        crisis.location.latitude,
+      ];
+      if (reducedMotionRef.current) {
+        // Instant move under reduced motion (ticket 39, ISSUE-024):
+        // no flyTo animation for users who requested reduced motion.
+        map.jumpTo({ center, zoom: 3 });
+      } else {
+        map.flyTo({ center, zoom: 3 });
+      }
     } catch {
       // Preview panel still shows the selection.
     }
@@ -273,6 +336,27 @@ export default function CrisisMap({
     } catch {
       // Directory remains available.
     }
+  }, [expanded]);
+
+  // Expand mode focus/scroll management (ticket 39, deferred from #35):
+  // lock body scroll, move focus into the expanded map, restore scroll
+  // on exit, and return focus to the (collapsed) toggle after exit.
+  useEffect(() => {
+    if (!expanded) {
+      // Return focus after the toggle re-renders in collapsed form.
+      if (wasExpandedRef.current) {
+        expandButtonRef.current?.focus();
+      }
+      wasExpandedRef.current = false;
+      return;
+    }
+    wasExpandedRef.current = true;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    shrinkButtonRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, [expanded]);
 
   if (failed) {
@@ -301,10 +385,48 @@ export default function CrisisMap({
           [initial.west, initial.south],
           [initial.east, initial.north],
         ],
-        { padding: 24 }
+        { padding: 24, duration: reducedMotion ? 0 : undefined }
       );
     } catch {
       // No-op: the directory remains available.
+    }
+  };
+
+  /** Close expand mode and return focus to its toggle (ticket 39). */
+  const closeExpanded = () => {
+    // Focus returns to the toggle in the effect above, after the
+    // collapsed form (and its ref) has rendered.
+    setExpanded(false);
+  };
+
+  /**
+   * Expanded-mode keyboard handling (ticket 39): Escape closes and
+   * returns focus; Tab is trapped inside the expanded map.
+   */
+  const handleExpandedKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!expanded) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeExpanded();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const wrapper = expandedWrapperRef.current;
+    if (!wrapper) return;
+    const focusable = Array.from(
+      wrapper.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((element) => element.tabIndex >= 0);
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
     }
   };
 
@@ -321,7 +443,10 @@ export default function CrisisMap({
 
   return (
     <>
+      <style>{CRISIS_MAP_STYLE}</style>
       <div
+        ref={expandedWrapperRef}
+        onKeyDown={handleExpandedKeyDown}
         className={
           expanded ? "fixed inset-0 z-40 bg-slate-100 p-3" : "relative"
         }
@@ -360,8 +485,9 @@ export default function CrisisMap({
           </button>
           <button
             type="button"
+            ref={expanded ? shrinkButtonRef : expandButtonRef}
             aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
+            onClick={() => (expanded ? closeExpanded() : setExpanded(true))}
             className={mapControlButtonClassName}
           >
             {expanded ? "Shrink map" : "Expand map"}

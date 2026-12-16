@@ -3,12 +3,16 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useId,
+  useRef,
   useState,
   type ComponentType,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import type { Crisis } from "../../domain/index";
 import { ErrorState, LoadingState } from "../states/States";
+import type { GlobeRotateDirection } from "./globe-framing";
 import { isWebGLAvailable, usePrefersReducedMotion } from "./webgl";
 
 type GlobeCanvasComponent = ComponentType<{
@@ -18,6 +22,9 @@ type GlobeCanvasComponent = ComponentType<{
   reducedMotion: boolean;
   onSelect: (crisis: Crisis, source: "globe") => void;
   onContextLost?: () => void;
+  onRegisterRotate?: (
+    rotate: ((direction: GlobeRotateDirection) => void) | null
+  ) => void;
 }>;
 
 function loadGlobeCanvas(): Promise<{ default: GlobeCanvasComponent }> {
@@ -98,6 +105,41 @@ export default function GlobeSection({
     setFailed(true);
   }, []);
 
+  // Keyboard/button rotation (ticket 39, ISSUE-038): the canvas registers
+  // a rotate handler with the same spin/tilt state as pointer drag, so
+  // non-pointer users rotate the globe in labelled steps. Selection
+  // equivalence stays with the crisis list buttons below.
+  const rotateHandlerRef = useRef<
+    ((direction: GlobeRotateDirection) => void) | null
+  >(null);
+  const [rotateReady, setRotateReady] = useState(false);
+  const handleRegisterRotate = useCallback(
+    (rotate: ((direction: GlobeRotateDirection) => void) | null) => {
+      rotateHandlerRef.current = rotate;
+      setRotateReady(rotate !== null);
+    },
+    []
+  );
+  const rotateGlobe = useCallback((direction: GlobeRotateDirection) => {
+    rotateHandlerRef.current?.(direction);
+  }, []);
+  const baseId = useId().replace(/:/g, "");
+  const legendId = `${baseId}-globe-legend`;
+  const instructionsId = `${baseId}-globe-instructions`;
+
+  const handleGlobeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const directions: Record<string, GlobeRotateDirection> = {
+      ArrowLeft: "left",
+      ArrowRight: "right",
+      ArrowUp: "up",
+      ArrowDown: "down",
+    };
+    const direction = directions[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    rotateGlobe(direction);
+  };
+
   const renderGlobe =
     webglAvailable && showGlobe && !failed && crises.length > 0;
 
@@ -109,7 +151,7 @@ export default function GlobeSection({
             type="button"
             aria-pressed={!showGlobe}
             onClick={() => setShowGlobe((value) => !value)}
-            className="border border-teal-800 bg-white px-3 py-1.5 text-sm font-semibold text-teal-900 hover:bg-teal-50"
+            className="min-h-11 border border-teal-800 bg-white px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50"
           >
             {showGlobe ? "Show crisis list only" : "Show 3D globe"}
           </button>
@@ -122,16 +164,43 @@ export default function GlobeSection({
               : failed
                 ? "3D globe failed to initialise. The text list below remains available."
                 : reducedMotion
-                  ? "Reduced-motion preference detected: auto-rotation off. Drag to rotate, or use the crisis list below."
-                  : "Drag to rotate the globe. Markers match the crisis list below; select a marker or a list item."}
+                  ? "Reduced-motion preference detected: auto-rotation off. Drag to rotate, use the rotate buttons, press arrow keys on the globe, or use the crisis list below."
+                  : "Drag to rotate the globe, use the rotate buttons, or press arrow keys on the globe. Markers match the crisis list below; select a marker or a list item."}
         </p>
       </div>
 
       {renderGlobe ? (
         <>
           <div
-            role="img"
+            className="mt-3 flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Rotate globe"
+          >
+            {(
+              [
+                ["left", "Rotate globe left"],
+                ["right", "Rotate globe right"],
+                ["up", "Rotate globe up"],
+                ["down", "Rotate globe down"],
+              ] as Array<[GlobeRotateDirection, string]>
+            ).map(([direction, label]) => (
+              <button
+                key={direction}
+                type="button"
+                disabled={!rotateReady}
+                onClick={() => rotateGlobe(direction)}
+                className="inline-flex min-h-11 min-w-11 items-center justify-center border border-teal-800 bg-white px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div
+            role="group"
             aria-label="Stylised 3D globe with crisis markers. Markers differ by shape, cue and size; every crisis is also available as a button in the list below. Globe positions are approximate and indicative only."
+            aria-describedby={`${legendId} ${instructionsId}`}
+            tabIndex={0}
+            onKeyDown={handleGlobeKeyDown}
             className="mt-3 h-80 cursor-grab bg-slate-950 sm:h-96 lg:h-[28rem]"
           >
             <GlobeErrorBoundary resetKey={resetKey} onRetry={handleRetry}>
@@ -147,15 +216,23 @@ export default function GlobeSection({
                   reducedMotion={reducedMotion}
                   onSelect={onSelect}
                   onContextLost={handleContextLost}
+                  onRegisterRotate={handleRegisterRotate}
                 />
               </Suspense>
             </GlobeErrorBoundary>
           </div>
-          <p className="mt-2 text-sm text-slate-700">
+          <p id={legendId} className="mt-2 text-sm text-slate-700">
             Graticule lines are latitude and longitude guides. Marker shape
             shows crisis category, a ring, spike or flat ring shows status, and
             marker size shows severity — the same encoding as the crisis list
             below. Marker positions are approximate.
+          </p>
+          <p id={instructionsId} className="mt-1 text-sm text-slate-700">
+            Keyboard: focus the globe, then use the arrow keys to rotate it.
+            Pointer: drag the globe to rotate. Selection: choose a crisis from
+            the list below — globe markers are visual cues only, and every
+            crisis in the list carries the same category, status, severity and
+            freshness in text.
           </p>
         </>
       ) : null}

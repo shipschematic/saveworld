@@ -27,6 +27,48 @@ export const ATMOSPHERE_SCALE = 1.12;
 /** Radius the camera must frame completely: sphere plus atmosphere. */
 export const GLOBE_FIT_RADIUS = GLOBE_RADIUS * ATMOSPHERE_SCALE;
 
+/**
+ * Tilt limit for keyboard/button rotation (ticket 39). Matches the
+ * existing pointer-drag clamp in GlobeControls so keyboard, button
+ * and pointer rotation all stop at the same poles.
+ */
+export const GLOBE_TILT_LIMIT_RAD = 1.1;
+
+/** One keyboard/button rotation step (15 degrees) in radians. */
+export const GLOBE_ROTATE_STEP_RAD = Math.PI / 12;
+
+export type GlobeRotateDirection = "left" | "right" | "up" | "down";
+
+/** Directional step applied to globe spin/tilt by keyboard or button. */
+export function globeRotateStep(direction: GlobeRotateDirection): {
+  spinDelta: number;
+  tiltDelta: number;
+} {
+  switch (direction) {
+    case "right":
+      return { spinDelta: GLOBE_ROTATE_STEP_RAD, tiltDelta: 0 };
+    case "left":
+      return { spinDelta: -GLOBE_ROTATE_STEP_RAD, tiltDelta: 0 };
+    case "down":
+      return { spinDelta: 0, tiltDelta: GLOBE_ROTATE_STEP_RAD };
+    case "up":
+      return { spinDelta: 0, tiltDelta: -GLOBE_ROTATE_STEP_RAD };
+  }
+}
+
+/** Clamp tilt to the shared drag/keyboard limit. */
+export function clampGlobeTilt(tilt: number): number {
+  return Math.max(-GLOBE_TILT_LIMIT_RAD, Math.min(GLOBE_TILT_LIMIT_RAD, tilt));
+}
+
+/** Tilt after one step in `direction`, clamped to the shared limit. */
+export function steppedGlobeTilt(
+  current: number,
+  direction: GlobeRotateDirection
+): number {
+  return clampGlobeTilt(current + globeRotateStep(direction).tiltDelta);
+}
+
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
 /** Normalize an angle to [-π, π]. */
