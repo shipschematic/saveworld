@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import PageFindControl from "../../components/find/PageFindControl";
+import { statusBadgeClass } from "../../components/primitives/status-styles";
+import {
+  pageTitleClass,
+  sectionTitleClass,
+} from "../../components/primitives/typography";
 import AttributionLine from "../../components/stories/AttributionLine";
 import RelatedEntities from "../../components/stories/RelatedEntities";
 import SampleDataNote from "../../components/stories/SampleDataNote";
@@ -29,10 +34,8 @@ import {
  * freshness, plus links onward to the related crisis and organizations.
  */
 
-const badgeClass =
-  "inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800";
-const staleBadgeClass =
-  "inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900";
+const badgeClass = statusBadgeClass("neutral", "soft");
+const staleBadgeClass = statusBadgeClass("stale", "soft");
 
 export default function StoriesPage({
   dataset = sampleDataset,
@@ -97,9 +100,7 @@ export default function StoriesPage({
 
   return (
     <div>
-      <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-        Stories
-      </h1>
+      <h1 className={pageTitleClass}>Stories</h1>
       <p className="mt-4 max-w-prose text-lg text-slate-700">
         Humanitarian response, recovery and resilience stories — including
         progress and remaining challenges, so affected communities are not
@@ -132,10 +133,7 @@ export default function StoriesPage({
 
       {publishedStories.length === 0 ? (
         <section aria-labelledby="no-stories-heading" className="py-10">
-          <h2
-            id="no-stories-heading"
-            className="text-2xl font-bold text-slate-900"
-          >
+          <h2 id="no-stories-heading" className={sectionTitleClass}>
             No published stories yet
           </h2>
           <p className="mt-3 max-w-prose text-base text-slate-700">
@@ -153,10 +151,7 @@ export default function StoriesPage({
         </section>
       ) : visibleStories.length === 0 ? (
         <section aria-labelledby="no-stories-match-heading" className="py-10">
-          <h2
-            id="no-stories-match-heading"
-            className="text-2xl font-bold text-slate-900"
-          >
+          <h2 id="no-stories-match-heading" className={sectionTitleClass}>
             No published stories match your find
           </h2>
           <p className="mt-3 max-w-prose text-base text-slate-700">
@@ -188,7 +183,7 @@ export default function StoriesPage({
                 <article aria-labelledby={`story-${story.id}-title`}>
                   <h2
                     id={`story-${story.id}-title`}
-                    className="text-2xl font-bold text-slate-900"
+                    className={sectionTitleClass}
                   >
                     <Link
                       to={`/stories/${story.slug}`}
@@ -213,7 +208,7 @@ export default function StoriesPage({
                     </li>
                   </ul>
                   {isStale ? (
-                    <p className="mt-3 max-w-prose text-base font-semibold text-amber-900">
+                    <p className="mt-3 max-w-prose text-base font-semibold text-stale-text">
                       This story is stale: it was last reviewed{" "}
                       {formatDate(story.attribution.reviewedAt)} and may be
                       outdated. Verify current status at the named source before

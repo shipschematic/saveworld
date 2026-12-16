@@ -1,4 +1,8 @@
 import { Link } from "react-router-dom";
+import {
+  CautionNote,
+  ContentsNav,
+} from "../../components/primitives/Primitives";
 import { sampleDataset } from "../../domain";
 import type { DomainDataset } from "../../domain";
 import { formatDate } from "../../components/organizations/organization-labels";
@@ -7,7 +11,6 @@ import {
   inlineLinkClass,
   leadClass,
   pageHeadingClass,
-  sampleNoticeClass,
   sectionHeadingClass,
 } from "./transparency-labels";
 
@@ -80,7 +83,7 @@ export default function AboutPage({
       </p>
 
       {dataset.kind === "sample" ? (
-        <p className={sampleNoticeClass}>
+        <CautionNote className="mt-6 max-w-prose">
           {dataset.label} This dataset was captured on{" "}
           {formatDate(dataset.capturedAt)}. It is sample data, not live crisis
           information, and figures must be verified at each named source. See{" "}
@@ -88,8 +91,19 @@ export default function AboutPage({
             Sources
           </Link>{" "}
           for the registry behind this dataset.
-        </p>
+        </CautionNote>
       ) : null}
+
+      <ContentsNav
+        items={[
+          { id: "mission-heading", label: "Mission" },
+          { id: "principles-heading", label: "Product principles" },
+          {
+            id: "commitments-heading",
+            label: "Commitments you can hold us to",
+          },
+        ]}
+      />
 
       <section aria-labelledby="mission-heading" className="mt-10">
         <h2 id="mission-heading" className={sectionHeadingClass}>

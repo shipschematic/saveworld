@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { ContentsNav } from "../../components/primitives/Primitives";
 import {
   CONFIDENCE_LEVELS,
   DATA_STATUSES,
@@ -161,6 +162,31 @@ export default function MethodologyPage() {
         </Link>
         .
       </p>
+
+      <ContentsNav
+        items={[
+          { id: "editorial-heading", label: "Editorial visibility" },
+          { id: "trust-method-heading", label: "Trust classification" },
+          { id: "gap-heading", label: "Opportunity Gap assessment" },
+          {
+            id: "data-heading",
+            label: "Data sourcing, confidence, and freshness",
+          },
+          {
+            id: "donation-method-heading",
+            label: "Donation-destination checking",
+          },
+          {
+            id: "source-kinds-heading",
+            label:
+              "Official reports, independent reporting, and editorial analysis",
+          },
+          {
+            id: "limits-heading",
+            label: "Limitations, uncertainty, and corrections",
+          },
+        ]}
+      />
 
       <section aria-labelledby="editorial-heading" className="mt-10">
         <h2 id="editorial-heading" className={sectionHeadingClass}>

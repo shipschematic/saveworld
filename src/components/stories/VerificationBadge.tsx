@@ -1,4 +1,6 @@
 import type { ImpactVerificationStatus } from "../../domain";
+import { StatusBadge } from "../primitives/Primitives";
+import { verificationTone } from "../primitives/status-styles";
 import { IMPACT_VERIFICATION_LABELS } from "./story-labels";
 
 /**
@@ -9,23 +11,16 @@ import { IMPACT_VERIFICATION_LABELS } from "./story-labels";
  * unverified results — the badge simply renders the record's own
  * status, and organization-reported records add an explicit
  * "not verified by an independent source" note at the call site.
+ * Colours come from the unified status-tone map.
  */
-const BADGE_STYLES: Record<ImpactVerificationStatus, string> = {
-  "independently-verified": "border-teal-800 bg-teal-50 text-teal-900",
-  "organization-reported": "border-amber-700 bg-amber-50 text-amber-900",
-  unverified: "border-slate-500 bg-slate-100 text-slate-800",
-};
-
 export default function VerificationBadge({
   status,
 }: {
   status: ImpactVerificationStatus;
 }) {
   return (
-    <span
-      className={`inline-flex items-center rounded-full border px-3 py-1 text-sm font-semibold ${BADGE_STYLES[status]}`}
-    >
+    <StatusBadge tone={verificationTone(status)}>
       {IMPACT_VERIFICATION_LABELS[status]}
-    </span>
+    </StatusBadge>
   );
 }

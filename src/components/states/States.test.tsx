@@ -42,6 +42,23 @@ describe("loading, error and empty states", () => {
     ).toBeInTheDocument();
   });
 
+  it("multiple empty states produce unique heading ids", () => {
+    const { container } = render(
+      <>
+        <EmptyState title="No crises listed yet" />
+        <EmptyState title="No organizations listed yet" />
+      </>
+    );
+    const headings = container.querySelectorAll("h2");
+    const ids = [...headings].map((h) => h.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(ids.every((id) => id.length > 0)).toBe(true);
+    const sections = container.querySelectorAll("section");
+    expect(sections[0]?.getAttribute("aria-labelledby")).toBe(ids[0]);
+    expect(sections[1]?.getAttribute("aria-labelledby")).toBe(ids[1]);
+  });
+
   it("error boundary shows error state and retry recovers", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     let shouldThrow = true;
