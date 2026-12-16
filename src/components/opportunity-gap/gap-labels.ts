@@ -26,6 +26,45 @@ export function gapStatusLabel(status: GapStatusFilter): string {
   return GAP_STATUS_LABELS[status];
 }
 
+/**
+ * Evidence kind for the derived Opportunity Gap status (ticket 27).
+ * Presentation labels over the domain status: they separate a shortage
+ * documented by reported evidence from an information gap where evidence
+ * is insufficient. No kind is itself directly reported evidence.
+ */
+export type GapEvidenceKind =
+  "documented-shortage" | "no-documented-shortage" | "information-gap";
+
+export function gapEvidenceKind(
+  assessment: OpportunityGapAssessment
+): GapEvidenceKind {
+  switch (assessment.status) {
+    case "under-addressed":
+      return "documented-shortage";
+    case "sufficient-evidence":
+      return "no-documented-shortage";
+    case "insufficient-evidence":
+      return "information-gap";
+  }
+}
+
+export const GAP_EVIDENCE_KIND_LABELS: Record<GapEvidenceKind, string> = {
+  "documented-shortage": "Documented shortage",
+  "no-documented-shortage": "No documented shortage on the documented evidence",
+  "information-gap": "Information gap — insufficient evidence",
+};
+
+export function gapEvidenceKindExplanation(kind: GapEvidenceKind): string {
+  switch (kind) {
+    case "documented-shortage":
+      return "Derived assessment: a shortage is documented because a reported unmet requirement above zero and partial or none-documented response coverage are both reported with at least medium confidence. This status is calculated from the reported evidence above — it is not itself directly reported.";
+    case "no-documented-shortage":
+      return "Derived assessment: the documented evidence does not show a documented shortage. This status is calculated from the reported evidence above — unknown or missing evidence is never treated as zero need or as no response.";
+    case "information-gap":
+      return "Derived assessment: there is insufficient evidence to assess a gap. This is an information gap, not a documented shortage and not evidence of no need: unknown is never zero, and unknown coverage does not mean no response.";
+  }
+}
+
 export function gapStatusExplanation(status: GapStatusFilter): string {
   switch (status) {
     case "under-addressed":

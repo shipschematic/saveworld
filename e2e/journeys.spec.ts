@@ -123,6 +123,49 @@ test("MATCH: under-addressed need discovery shows evidence labels, no score", as
   await expect(page.getByText(/5 needs shown/i)).toBeVisible();
 });
 
+test("MATCH: documented shortage distinguished from information gap; linked evidence inspectable (ticket 27)", async ({
+  page,
+}) => {
+  await page.goto("/needs");
+  const sudanFood = page
+    .locator("article")
+    .filter({
+      has: page.getByRole("heading", { name: /food and nutrition.*sudan/i }),
+    })
+    .first();
+  await expect(sudanFood).toBeVisible();
+  // Directly reported evidence and the derived assessment are separate
+  // layers; seed evidence is unknown, so this card is an information
+  // gap — never presented as a documented shortage.
+  await expect(
+    sudanFood.getByText(/directly reported evidence/i)
+  ).toBeVisible();
+  await expect(
+    sudanFood.getByText(/derived opportunity gap assessment/i)
+  ).toBeVisible();
+  await expect(
+    sudanFood.getByText(/^Information gap — insufficient evidence$/i)
+  ).toBeVisible();
+  await expect(sudanFood.getByText(/^Documented shortage$/i)).toHaveCount(0);
+  await expect(
+    sudanFood.getByText(/unknown.*not reliably reported/i).first()
+  ).toBeVisible();
+
+  // Linked evidence behind the apparent gap is inspectable from the card.
+  const sourceLink = sudanFood.getByRole("link", {
+    name: /world food programme source record/i,
+  });
+  await expect(sourceLink.first()).toHaveAttribute(
+    "href",
+    /\/sources#source-src-wfp/
+  );
+  await sourceLink.first().click();
+  await expect(page).toHaveURL(/\/sources#source-src-wfp$/);
+  await expect(
+    page.getByRole("heading", { name: /world food programme/i }).first()
+  ).toBeVisible();
+});
+
 test("ACT: donation CTA is external-only with official destination and last-checked date, or explicitly gated closed", async ({
   page,
 }) => {

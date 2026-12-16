@@ -136,6 +136,14 @@ export default function NeedsPage({
         no response, or full coverage.
       </p>
       <p className="mt-3 max-w-3xl text-slate-700">
+        Each card separates directly reported evidence from a derived
+        Opportunity Gap assessment. A documented shortage — reported unmet need
+        above zero with only partial or no documented response — is labelled
+        differently from an information gap, where evidence is insufficient to
+        assess a gap. Unknown is never zero, and missing evidence is never
+        presented as a shortage or as no need.
+      </p>
+      <p className="mt-3 max-w-3xl text-slate-700">
         Accessibility is described through each need&apos;s geographic scope.
         Where no separate accessibility assessment is recorded, this page does
         not imply access or lack of access.
@@ -264,7 +272,9 @@ export default function NeedsPage({
         <div className="mt-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <p className="text-slate-700">
             {allViews.length === 0
-              ? "No needs in this dataset. This dataset contains no needs to assess — missing records are not evidence that there is no need."
+              ? dataset.needs.length === 0
+                ? "No needs in this dataset. This dataset contains no needs to assess — missing records are not evidence that there is no need."
+                : "No needs are shown for a published crisis in this dataset. This dataset contains needs, but none belongs to a published crisis, so none can be shown here yet — unpublished or missing records are not evidence that there is no need."
               : "No needs match the selected filters. This does not mean there is no need — matching nothing here only means no need in this dataset matches these filters, or the evidence is insufficient to assess a gap. Use “Clear filters” in the filter controls above to see every need again."}
           </p>
         </div>
