@@ -86,6 +86,10 @@ export default function GlobeControls({
 
   useEffect(() => {
     const element = gl.domElement;
+    // A touch drag must rotate the globe, not pan the page: pointer capture
+    // alone does not cancel the browser's default touch scrolling.
+    const previousTouchAction = element.style.touchAction;
+    element.style.touchAction = "none";
     let lastX = 0;
     let lastY = 0;
 
@@ -170,6 +174,7 @@ export default function GlobeControls({
       element.removeEventListener("pointerup", onPointerUp);
       element.removeEventListener("pointercancel", onPointerUp);
       element.removeEventListener("webglcontextlost", onContextLostEvent);
+      element.style.touchAction = previousTouchAction;
       document.body.style.cursor = "";
     };
   }, [

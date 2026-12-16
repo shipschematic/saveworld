@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Crisis } from "../../domain/index";
@@ -105,7 +105,7 @@ export interface GlobeMarkerProps {
  * invisible hit sphere for touch. Visual-only; the encoding itself
  * lives in marker-encoding.ts and is not changed here.
  */
-export default function GlobeMarker({
+function GlobeMarker({
   crisis,
   isSelected,
   reducedMotion,
@@ -135,7 +135,6 @@ export default function GlobeMarker({
   const [hovered, setHovered] = useState(false);
   const pulseElapsedRef = useRef(0);
   const pulseMaterialRef = useRef<THREE.ShaderMaterial>(null);
-
   const encoding = CATEGORY_MARKER_ENCODING[crisis.category];
   const statusCue = STATUS_MARKER_CUES[crisis.status];
   const size =
@@ -276,3 +275,9 @@ export default function GlobeMarker({
     </group>
   );
 }
+
+/**
+ * Markers sit in a list that re-renders on every selection, filter or
+ * search keystroke; memo keeps untouched markers out of those commits.
+ */
+export default memo(GlobeMarker);

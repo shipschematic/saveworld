@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   getAttributionFreshness,
   type Crisis,
@@ -8,12 +9,23 @@ import {
   STATUS_MARKER_CUES,
 } from "./marker-encoding";
 
+/**
+ * Reveal request from a globe/canvas selection: scroll the matching row
+ * into view and focus it (tabIndex -1). The nonce re-triggers the effect
+ * when the same crisis is selected again.
+ */
+export interface CrisisRevealRequest {
+  crisisId: string;
+  nonce: number;
+}
+
 interface CrisisListProps {
   crises: readonly Crisis[];
   selectedCrisisId: string | null;
   /** Unified reference instant freshness is assessed against; defaults to the real current instant. */
   now?: ReferenceInstantInput;
   onSelect: (crisis: Crisis, source: "directory") => void;
+  revealRequest?: CrisisRevealRequest | null;
 }
 
 /**
@@ -27,7 +39,19 @@ export default function CrisisList({
   selectedCrisisId,
   now,
   onSelect,
+  revealRequest,
 }: CrisisListProps) {
+  const itemRefs = useRef(new Map<string, HTMLLIElement>());
+
+  useEffect(() => {
+    if (!revealRequest) return;
+    const item = itemRefs.current.get(revealRequest.crisisId);
+    if (!item) return;
+    item.scrollIntoView({ block: "nearest" });
+    // Focus after scrolling, without letting focus scroll again.
+    item.focus({ preventScroll: true });
+  }, [revealRequest]);
+
   return (
     <ul className="flex list-none flex-col gap-2 p-0">
       {crises.map((crisis) => {
@@ -36,7 +60,14 @@ export default function CrisisList({
         const freshness = getAttributionFreshness(crisis.attribution, now);
         const isSelected = crisis.id === selectedCrisisId;
         return (
-          <li key={crisis.id}>
+          <li
+            key={crisis.id}
+            tabIndex={-1}
+            ref={(item) => {
+              if (item) itemRefs.current.set(crisis.id, item);
+              else itemRefs.current.delete(crisis.id);
+            }}
+          >
             <button
               type="button"
               aria-pressed={isSelected}

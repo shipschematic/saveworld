@@ -7,6 +7,7 @@ import {
   dprForWidth,
   easedAutoRotateSpeed,
   loopingProgress,
+  resolveGlobeFrameloop,
   starfieldPositions,
 } from "./globe-visuals";
 
@@ -60,6 +61,52 @@ describe("globe quality tiers", () => {
     expect(dprForWidth(390)).toEqual([1, 1.5]);
     expect(dprForWidth(768)).toEqual([1, 1.75]);
     expect(dprForWidth(1440)).toEqual([1, 1.75]);
+  });
+});
+
+describe("globe frameloop", () => {
+  it("stops entirely in a hidden tab", () => {
+    expect(
+      resolveGlobeFrameloop({
+        documentHidden: true,
+        globeVisible: true,
+        reducedMotion: false,
+      })
+    ).toBe("never");
+    expect(
+      resolveGlobeFrameloop({
+        documentHidden: true,
+        globeVisible: false,
+        reducedMotion: true,
+      })
+    ).toBe("never");
+  });
+
+  it("drops to on-demand rendering while the globe is offscreen", () => {
+    expect(
+      resolveGlobeFrameloop({
+        documentHidden: false,
+        globeVisible: false,
+        reducedMotion: false,
+      })
+    ).toBe("demand");
+  });
+
+  it("runs continuously only when visible, motion allowed and no reduced motion", () => {
+    expect(
+      resolveGlobeFrameloop({
+        documentHidden: false,
+        globeVisible: true,
+        reducedMotion: false,
+      })
+    ).toBe("always");
+    expect(
+      resolveGlobeFrameloop({
+        documentHidden: false,
+        globeVisible: true,
+        reducedMotion: true,
+      })
+    ).toBe("demand");
   });
 });
 

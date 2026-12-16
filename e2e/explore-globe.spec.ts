@@ -275,6 +275,41 @@ test.describe("explore globe", () => {
     });
   }
 
+  test("pointer drag rotates the globe, keeps touch scrolling off, and does not select", async ({
+    page,
+  }) => {
+    // Reduced motion snaps the drag to its target, so before/after
+    // screenshots differ only because of the drag itself.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/explore");
+    const canvas = page.locator("canvas").first();
+    await expect(canvas).toBeVisible({ timeout: 15000 });
+    await canvas.scrollIntoViewIfNeeded();
+
+    // On touch devices a drag must rotate the globe, not pan the page.
+    expect(
+      await canvas.evaluate((element) => getComputedStyle(element).touchAction)
+    ).toBe("none");
+
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error("canvas has no bounding box");
+    const before = await canvas.screenshot();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+      box.x + box.width / 2 + 140,
+      box.y + box.height / 2 + 60,
+      { steps: 10 }
+    );
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    const after = await canvas.screenshot();
+
+    expect(after.equals(before)).toBe(false);
+    // Dragging is rotation, not a marker click.
+    await expect(page).not.toHaveURL(/[?&]crisis=/);
+  });
+
   test("keyboard: labelled rotate buttons and arrow keys operate the globe (ticket 39)", async ({
     page,
   }) => {
