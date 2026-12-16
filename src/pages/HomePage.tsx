@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import type { ReactNode } from "react";
 import {
   getAttributionFreshness,
   resolveReferenceInstant,
@@ -6,23 +7,19 @@ import {
 } from "../domain";
 import type {
   Attribution,
-  DonationAppeal,
   DomainDataset,
-  ImpactRecord,
   ReferenceInstantInput,
 } from "../domain";
-import {
-  IMPACT_CATEGORY_LABELS,
-  IMPACT_VERIFICATION_LABELS,
-  STORY_CATEGORY_LABELS,
-  formatImpactResult,
-} from "../components/stories/story-labels";
 import { affectedPeopleText, freshnessText } from "./crises/CrisisCard";
-import { CautionNote } from "../components/primitives/Primitives";
+import { CautionNote, Reveal } from "../components/primitives/Primitives";
+import { EmptyState } from "../components/states/States";
 import {
-  cardClass as sharedCardClass,
-  factTextClass,
+  dataTextClass,
+  eyebrowClass,
   heroTitleClass,
+  inlineLinkClass,
+  primaryButtonClass,
+  secondaryButtonClass,
   sectionTitleClass,
   staleTextClass,
   subsectionTitleClass,
@@ -35,7 +32,28 @@ import {
   formatDate,
 } from "./crises/labels";
 
-const steps = ["Discover", "Understand", "Match", "Act", "Measure"] as const;
+const steps = [
+  {
+    label: "Discover",
+    text: "Find crises, needs and organizations from sourced records.",
+  },
+  {
+    label: "Understand",
+    text: "Read what is known, what is uncertain, and when it was reviewed.",
+  },
+  {
+    label: "Match",
+    text: "Compare needs with organizations and contribution opportunities.",
+  },
+  {
+    label: "Act",
+    text: "Give money, time, skills or resources through official channels.",
+  },
+  {
+    label: "Measure",
+    text: "See reported results with their verification status attached.",
+  },
+] as const;
 
 const exploreLinks = [
   {
@@ -80,36 +98,6 @@ const exploreLinks = [
   },
 ] as const;
 
-/**
- * Homepage global entry surface (ticket 29, spec §6.6/#17).
- *
- * Surfaces a limited selection of actual dataset records — published
- * crises, needs, active donation appeals, published stories and
- * organization-reported impact records — each with its own
- * sources, confidence and freshness in context. Selection is
- * deterministic (dataset order, stories/impact newest first) and
- * capped per section; it is never presented as comprehensive
- * coverage, and no aggregate headline numbers, live counters or
- * inferred urgency are derived from the sample.
- *
- * Freshness for every record is assessed from its attribution
- * last-reviewed date at the unified reference instant (injectable
- * via `now`, defaulting to the current instant) — the dataset
- * capture date is provenance only, never the freshness reference.
- * Appeals are shown as records only: eligibility and the official
- * external destination are decided on the Donate page, so the
- * homepage renders no external donation CTA.
- */
-function humanize(value: string): string {
-  const spaced = value.replace(/-/g, " ");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-function timestampOf(iso: string | null | undefined): number {
-  const time = Date.parse(iso ?? "");
-  return Number.isNaN(time) ? 0 : time;
-}
-
 function freshnessInfo(
   attribution: Attribution,
   referenceNow: Date
@@ -127,12 +115,37 @@ function freshnessInfo(
   return { line, stale };
 }
 
-const factClass = factTextClass;
-const staleClass = staleTextClass;
-const cardClass = sharedCardClass;
-const sectionLinkClass =
-  "inline-flex min-h-11 items-center font-semibold text-primary-deep underline decoration-2 underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary";
+function SectionHeading({
+  id,
+  eyebrow,
+  title,
+  aside,
+}: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p className={eyebrowClass}>{eyebrow}</p>
+        <h2 id={id} className={`${sectionTitleClass} mt-2`}>
+          {title}
+        </h2>
+      </div>
+      {aside}
+    </div>
+  );
+}
 
+/**
+ * Homepage global entry surface. One value proposition, one short band of
+ * sourced crisis records, the globe teaser, the five-step journey, and one
+ * methodology note. Every selection is deterministic, sample-labelled and
+ * freshness-aware; it is never presented as comprehensive or live coverage,
+ * and no headline counter is derived from the sample.
+ */
 export default function HomePage({
   dataset = sampleDataset,
   now,
@@ -143,10 +156,6 @@ export default function HomePage({
   const referenceNow = resolveReferenceInstant(now);
 
   const sourcesById = new Map(dataset.sources.map((s) => [s.id, s]));
-  const crisesById = new Map(dataset.crises.map((c) => [c.id, c]));
-  const organizationsById = new Map(
-    dataset.organizations.map((o) => [o.id, o])
-  );
 
   function sourceNames(attribution: Attribution): string {
     if (attribution.sourceIds.length === 0)
@@ -159,439 +168,302 @@ export default function HomePage({
   const selectedCrises = dataset.crises
     .filter((crisis) => crisis.publicationStatus === "published")
     .slice(0, 3);
-  const selectedNeeds = dataset.needs.slice(0, 3);
-  const selectedAppeals: DonationAppeal[] = dataset.donationAppeals
-    .filter((appeal) => appeal.status === "active")
-    .slice(0, 3);
-  const selectedStories = dataset.stories
-    .filter((story) => story.publicationStatus === "published")
-    .sort((a, b) => timestampOf(b.publishedAt) - timestampOf(a.publishedAt))
-    .slice(0, 2);
-  const selectedImpacts: ImpactRecord[] = [...dataset.impactRecords]
-    .sort((a, b) => timestampOf(b.publishedAt) - timestampOf(a.publishedAt))
-    .slice(0, 2);
 
-  function fundingRequestedText(appeal: DonationAppeal): string {
-    const requested = appeal.funding.requested;
-    if (
-      requested === null ||
-      requested.status === "unknown" ||
-      requested.amount === null
-    ) {
-      return "unknown — not asserted in this sample record (unknown is not zero)";
-    }
-    return `${requested.amount.toLocaleString("en-GB")} ${requested.currency} (${requested.status})`;
-  }
-
-  function quantityText(quantity: {
-    value: number | null;
-    unit: string | null;
-    status: string;
-  }): string {
-    if (quantity.status === "unknown" || quantity.value === null) {
-      return "unknown — not asserted in this sample record (unknown is not zero)";
-    }
-    const unit = quantity.unit ? ` ${quantity.unit}` : "";
-    return `${quantity.value.toLocaleString("en-GB")}${unit} (${quantity.status})`;
-  }
-
-  function impactVerificationNote(record: ImpactRecord): string {
-    const organizationName =
-      organizationsById.get(record.organizationId)?.name ??
-      record.organizationId;
-    switch (record.verificationStatus) {
-      case "independently-verified":
-        return record.evidenceIds.length > 0
-          ? "Confirmed by the evidence references shown below."
-          : "Labelled independently verified in this dataset, but no evidence references are recorded — treat with caution.";
-      case "organization-reported":
-        return `${organizationName} reported this result itself — it is not verified by an independent source.`;
-      case "unverified":
-        return "This result is unverified in this dataset.";
-    }
-  }
+  const hasStoryOrImpact =
+    dataset.stories.some((story) => story.publicationStatus === "published") ||
+    dataset.impactRecords.length > 0;
 
   return (
-    <div>
-      <h1 className={`max-w-3xl ${heroTitleClass}`}>SAVE THE WORLD</h1>
-      <p className="mt-4 text-2xl text-primary-deep">
-        The world needs help. You can make a difference.
-      </p>
-      <p className="mt-6 max-w-prose text-lg text-slate-700">
-        SAVE THE WORLD is a global humanitarian intelligence and action
-        platform. It helps people discover humanitarian emergencies, understand
-        needs, find trustworthy organizations, and contribute money, time,
-        skills, or resources through official organizational channels.
-      </p>
-
-      <ol
-        aria-label="How SAVE THE WORLD works"
-        className="mt-8 flex flex-wrap gap-2"
-      >
-        {steps.map((step) => (
-          <li
-            key={step}
-            className="rounded-full bg-teal-950 px-4 py-2 text-base font-semibold text-white"
-          >
-            {step}
-          </li>
-        ))}
-      </ol>
-
-      <section aria-labelledby="homepage-selections" className="mt-12">
-        <h2 id="homepage-selections" className={subsectionTitleClass}>
-          A limited selection from this dataset
-        </h2>
-        <p className="mt-3 max-w-prose text-base text-slate-700">
-          This homepage shows a limited selection of records from the current
-          dataset. It is not comprehensive coverage of crises worldwide and it
-          is not live information. Records not shown here are simply not part of
-          this selection. Missing or unknown information is shown as unknown —
-          never as zero, and never as absence of need.
-        </p>
-        {dataset.kind === "sample" ? (
-          <CautionNote className="mt-4 max-w-prose">
-            {dataset.label} Dataset captured {formatDate(dataset.capturedAt)} —
-            the capture date is provenance only, not the freshness reference.
-            Freshness is assessed from each record&apos;s last-reviewed date at
-            the current reference instant.
-          </CautionNote>
-        ) : null}
-
-        <h3 className={`mt-8 ${sectionTitleClass}`}>Crisis selection</h3>
-        {selectedCrises.length === 0 ? (
-          <p className="mt-2 max-w-prose text-base text-slate-700">
-            No published crisis records are included in this homepage selection.
+    <article className="pb-4">
+      <Reveal>
+        <section aria-labelledby="home-title">
+          <h1 id="home-title" className={heroTitleClass}>
+            <span className="eyebrow block text-muted">SAVE THE WORLD</span>
+            <span className="mt-4 block max-w-[16ch]">
+              Know where help is needed. Then act.
+            </span>
+          </h1>
+          <p className="mt-6 max-w-[56ch] text-lg leading-relaxed text-body">
+            A humanitarian intelligence and action platform: discover
+            emergencies, understand needs, find trustworthy organizations, and
+            contribute money, time, skills or resources through official
+            channels.
           </p>
-        ) : (
-          <ul className="mt-4 grid gap-4 md:grid-cols-3">
-            {selectedCrises.map((crisis) => {
-              const freshness = freshnessInfo(crisis.attribution, referenceNow);
-              return (
-                <li key={crisis.id} className={cardClass}>
-                  <article>
-                    <h4 className="text-xl font-bold text-slate-950">
+          <p className="mt-3 max-w-[56ch] text-base leading-relaxed text-body-strong">
+            It is not a donation processor: SAVE THE WORLD never collects
+            payments, and contributions always go to the organization’s own
+            official destination.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link to="/crises" className={primaryButtonClass}>
+              Browse crises
+            </Link>
+            <a href="#methodology" className={secondaryButtonClass}>
+              How records are labelled
+            </a>
+          </div>
+          <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+            <span className="data-num">Sample dataset</span>
+            <span aria-hidden="true">·</span>
+            <span className="data-num">
+              Captured {formatDate(dataset.capturedAt)}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>No account, no WebGL required</span>
+          </p>
+        </section>
+      </Reveal>
+
+      <Reveal index={1}>
+        <section
+          aria-labelledby="home-crises"
+          className="mt-section border-t border-line pt-8"
+        >
+          <SectionHeading
+            id="home-crises"
+            eyebrow="From the dataset"
+            title="Crises in view"
+            aside={
+              <Link to="/crises" className={inlineLinkClass}>
+                All crises
+              </Link>
+            }
+          />
+          <p className="mt-3 max-w-prose text-sm leading-relaxed text-body">
+            A limited selection in dataset order. It is not a ranking, and it is
+            not a measure of how much any crisis needs.
+          </p>
+          {selectedCrises.length === 0 ? (
+            <EmptyState
+              title="No published crisis records are included in this homepage selection."
+              description="The directory still lists every published record in the dataset."
+              actions={
+                <Link to="/crises" className={inlineLinkClass}>
+                  Browse the crisis directory
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="mt-6 grid gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+              {selectedCrises.map((crisis) => {
+                const freshness = freshnessInfo(
+                  crisis.attribution,
+                  referenceNow
+                );
+                return (
+                  <li
+                    key={crisis.id}
+                    className="flex flex-col bg-surface p-5 transition-colors hover:bg-surface-sunken"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="eyebrow">
+                        {CATEGORY_LABELS[crisis.category]}
+                      </span>
+                      <span className="data-num text-meta text-muted">
+                        {capitalize(STATUS_LABELS[crisis.status])}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-lg leading-snug font-medium text-ink">
                       <Link
                         to={`/crises/${crisis.slug}`}
-                        className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        className="underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       >
                         {crisis.name}
                       </Link>
-                    </h4>
-                    <p className="mt-2 text-base text-slate-700">
+                    </h3>
+                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-body">
                       {crisis.description}
                     </p>
-                    <p className={factClass}>
-                      {`Status: ${STATUS_LABELS[crisis.status]} · ${CATEGORY_LABELS[crisis.category]} · ${crisis.regionIds.map((r) => REGION_LABELS[r]).join(", ")}`}
+                    <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-line pt-3 text-xs">
+                      <dt className="text-muted">Region</dt>
+                      <dd className="text-body-strong">
+                        {crisis.regionIds
+                          .map((regionId) => REGION_LABELS[regionId])
+                          .join(", ")}
+                      </dd>
+                      <dt className="text-muted">Severity</dt>
+                      <dd className="text-body-strong">
+                        {capitalize(crisis.severity.level)}
+                      </dd>
+                      <dt className="text-muted">Sources</dt>
+                      <dd className="text-body-strong">
+                        {sourceNames(crisis.attribution)}
+                      </dd>
+                    </dl>
+                    <p className="mt-3 text-xs font-medium text-ink">
+                      {affectedPeopleText(crisis)}
                     </p>
-                    <p className={factClass}>
-                      {`Freshness: ${freshness.line}`}
-                    </p>
-                    {freshness.stale ? (
-                      <p className={staleClass}>{freshness.stale}</p>
-                    ) : null}
-                    <p className={factClass}>
-                      {`Sources: ${sourceNames(crisis.attribution)}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Confidence: ${capitalize(crisis.attribution.confidence)} confidence`}
-                    </p>
-                    <p className={factClass}>{affectedPeopleText(crisis)}</p>
-                    <Link
-                      to={`/crises/${crisis.slug}`}
-                      className={sectionLinkClass}
-                    >
-                      View crisis profile
-                    </Link>
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Link to="/crises" className={sectionLinkClass}>
-          View all crises
-        </Link>
-
-        <h3 className={`mt-8 ${sectionTitleClass}`}>Need selection</h3>
-        {selectedNeeds.length === 0 ? (
-          <p className="mt-2 max-w-prose text-base text-slate-700">
-            No need records are included in this homepage selection.
-          </p>
-        ) : (
-          <ul className="mt-4 grid gap-4 md:grid-cols-3">
-            {selectedNeeds.map((need) => {
-              const freshness = freshnessInfo(need.attribution, referenceNow);
-              const crisisName =
-                crisesById.get(need.crisisId)?.name ?? need.crisisId;
-              const coverage = need.documentedResponse.coverageStatus;
-              return (
-                <li key={need.id} className={cardClass}>
-                  <article>
-                    <h4 className="text-xl font-bold text-slate-950">
-                      {`${humanize(need.category)} — ${crisisName}`}
-                    </h4>
-                    <p className="mt-2 text-base text-slate-700">
-                      {need.description}
-                    </p>
-                    <p className={factClass}>{`Crisis: ${crisisName}`}</p>
-                    <p className={factClass}>
-                      {`Geographic scope: ${need.geographicScope}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Reported quantity: ${quantityText(need.reportedQuantity)}`}
-                    </p>
-                    <p className={factClass}>
-                      {coverage === "unknown"
-                        ? `Documented response coverage: ${humanize(coverage)} — unknown is not absence of response`
-                        : `Documented response coverage: ${humanize(coverage)}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Freshness: ${freshness.line}`}
+                    <p className={`mt-1 ${dataTextClass}`}>
+                      <span className="text-muted">Freshness:</span>{" "}
+                      {freshness.line}
                     </p>
                     {freshness.stale ? (
-                      <p className={staleClass}>{freshness.stale}</p>
+                      <p className={staleTextClass}>{freshness.stale}</p>
                     ) : null}
-                    <p
-                      className={factClass}
-                    >{`Sources: ${sourceNames(need.attribution)}`}</p>
-                    <p className={factClass}>
-                      {`Confidence: ${capitalize(need.attribution.confidence)} confidence`}
-                    </p>
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Link to="/needs" className={sectionLinkClass}>
-          View all needs
-        </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </Reveal>
 
-        <h3 className={`mt-8 ${sectionTitleClass}`}>
-          Donation appeal selection
-        </h3>
-        <p className="mt-2 max-w-prose text-base text-slate-700">
-          SAVE THE WORLD never collects donations or payment information.
-          Eligibility and each organization&apos;s official destination are
-          decided on the Donate page; appeals below are shown as records only.
-        </p>
-        {selectedAppeals.length === 0 ? (
-          <p className="mt-2 max-w-prose text-base text-slate-700">
-            No active appeal records are included in this homepage selection.
-          </p>
-        ) : (
-          <ul className="mt-4 grid gap-4 md:grid-cols-3">
-            {selectedAppeals.map((appeal) => {
-              const freshness = freshnessInfo(appeal.attribution, referenceNow);
-              const organizationName =
-                organizationsById.get(appeal.organizationId)?.name ??
-                appeal.organizationId;
-              const crisisName = appeal.crisisId
-                ? (crisesById.get(appeal.crisisId)?.name ?? appeal.crisisId)
-                : null;
-              return (
-                <li key={appeal.id} className={cardClass}>
-                  <article>
-                    <h4 className="text-xl font-bold text-slate-950">
-                      {appeal.title}
-                    </h4>
-                    <p className="mt-2 text-base text-slate-700">
-                      {appeal.description}
-                    </p>
-                    <p
-                      className={factClass}
-                    >{`Organization: ${organizationName}`}</p>
-                    {crisisName ? (
-                      <p className={factClass}>{`Crisis: ${crisisName}`}</p>
-                    ) : null}
-                    <p
-                      className={factClass}
-                    >{`Appeal status: ${capitalize(appeal.status)}`}</p>
-                    <p className={factClass}>
-                      {`Destination verification: ${capitalize(appeal.destinationVerificationStatus)}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Destination last checked: ${
-                        appeal.destinationLastCheckedAt
-                          ? formatDate(appeal.destinationLastCheckedAt)
-                          : "not checked — no last-checked date recorded"
-                      }`}
-                    </p>
-                    <p className={factClass}>
-                      {`Funding requested: ${fundingRequestedText(appeal)}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Freshness: ${freshness.line}`}
-                    </p>
-                    {freshness.stale ? (
-                      <p className={staleClass}>{freshness.stale}</p>
-                    ) : null}
-                    <p
-                      className={factClass}
-                    >{`Sources: ${sourceNames(appeal.attribution)}`}</p>
-                    <p className={factClass}>
-                      {`Confidence: ${capitalize(appeal.attribution.confidence)} confidence`}
-                    </p>
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Link to="/donate" className={sectionLinkClass}>
-          View donation appeals
-        </Link>
+      <Reveal index={2}>
+        <section
+          aria-labelledby="home-globe"
+          className="mt-section grid items-center gap-8 border-t border-line pt-8 lg:grid-cols-[1.15fr_0.85fr]"
+        >
+          <div>
+            <p className={eyebrowClass}>Operational view</p>
+            <h2 id="home-globe" className={`${sectionTitleClass} mt-2`}>
+              One globe, every sourced record
+            </h2>
+            <p className="mt-4 max-w-prose text-base leading-relaxed text-body">
+              The explorer places crises, needs and organizations on a global
+              view. It works without WebGL: the globe is an enhancement, never a
+              requirement for reading or acting.
+            </p>
+            <Link to="/explore" className={`${primaryButtonClass} mt-6`}>
+              See the globe
+            </Link>
+          </div>
+          <div
+            aria-hidden="true"
+            className="relative mx-auto grid aspect-square w-full max-w-72 place-items-center rounded-full border border-line bg-surface-raised"
+          >
+            <div className="absolute inset-[14%] rounded-full border border-line-strong" />
+            <div className="absolute inset-[30%] rounded-full border border-line" />
+            <div className="absolute inset-x-[14%] top-1/2 h-px bg-line-strong" />
+            <div className="absolute inset-y-[14%] left-1/2 w-px bg-line-strong" />
+            <span className="absolute top-[22%] left-[26%] size-2 rounded-full bg-primary" />
+            <span className="absolute top-[48%] right-[24%] size-2 rounded-full bg-attention-border" />
+            <span className="absolute bottom-[24%] left-[44%] size-2 rounded-full bg-verified-border" />
+            <span className="absolute right-[36%] bottom-[38%] size-1.5 rounded-full bg-muted" />
+            <span className="eyebrow text-center">Sample positions</span>
+          </div>
+        </section>
+      </Reveal>
 
-        <h3 className={`mt-8 ${sectionTitleClass}`}>Story selection</h3>
-        {selectedStories.length === 0 ? (
-          <p className="mt-2 max-w-prose text-base text-slate-700">
-            No published story records are included in this homepage selection.
-          </p>
-        ) : (
-          <ul className="mt-4 grid gap-4 md:grid-cols-2">
-            {selectedStories.map((story) => {
-              const freshness = freshnessInfo(story.attribution, referenceNow);
-              return (
-                <li key={story.id} className={cardClass}>
-                  <article>
-                    <h4 className="text-xl font-bold text-slate-950">
-                      <Link
-                        to={`/stories/${story.slug}`}
-                        className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      >
-                        {story.title}
-                      </Link>
-                    </h4>
-                    <p className="mt-2 text-base text-slate-700">
-                      {story.summary}
-                    </p>
-                    <p
-                      className={factClass}
-                    >{`Category: ${STORY_CATEGORY_LABELS[story.category]}`}</p>
-                    <p
-                      className={factClass}
-                    >{`Publication status: Published`}</p>
-                    <p className={factClass}>
-                      {`Published: ${story.publishedAt ? formatDate(story.publishedAt) : "publication date not recorded"}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Freshness: ${freshness.line}`}
-                    </p>
-                    {freshness.stale ? (
-                      <p className={staleClass}>{freshness.stale}</p>
-                    ) : null}
-                    <p
-                      className={factClass}
-                    >{`Sources: ${sourceNames(story.attribution)}`}</p>
-                    <p className={factClass}>
-                      {`Confidence: ${capitalize(story.attribution.confidence)} confidence`}
-                    </p>
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Link to="/stories" className={sectionLinkClass}>
-          View all stories
-        </Link>
+      <Reveal index={3}>
+        <section
+          aria-labelledby="home-how"
+          className="mt-section border-t border-line pt-8"
+        >
+          <SectionHeading
+            id="home-how"
+            eyebrow="How it works"
+            title="Five steps, one loop"
+          />
+          <ol className="mt-6 grid gap-x-6 gap-y-6 sm:grid-cols-2 lg:grid-cols-5">
+            {steps.map((step, index) => (
+              <li key={step.label} className="border-t border-ink pt-3">
+                <span className="data-num text-xs text-muted">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <h3 className={`${subsectionTitleClass} mt-1`}>{step.label}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-body">
+                  {step.text}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </Reveal>
 
-        <h3 className={`mt-8 ${sectionTitleClass}`}>Impact selection</h3>
-        {selectedImpacts.length === 0 ? (
-          <p className="mt-2 max-w-prose text-base text-slate-700">
-            No impact records are included in this homepage selection.
-          </p>
-        ) : (
-          <ul className="mt-4 grid gap-4 md:grid-cols-2">
-            {selectedImpacts.map((record) => {
-              const freshness = freshnessInfo(record.attribution, referenceNow);
-              const organizationName =
-                organizationsById.get(record.organizationId)?.name ??
-                record.organizationId;
-              const crisisName = record.crisisId
-                ? (crisesById.get(record.crisisId)?.name ?? record.crisisId)
-                : null;
-              return (
-                <li key={record.id} className={cardClass}>
-                  <article>
-                    <h4 className="text-xl font-bold text-slate-950">
-                      {record.programmeName}
-                    </h4>
-                    <p className="mt-2 text-base text-slate-700">
-                      {impactVerificationNote(record)}
-                    </p>
-                    <p
-                      className={factClass}
-                    >{`Category: ${IMPACT_CATEGORY_LABELS[record.category]}`}</p>
-                    <p className={factClass}>
-                      {`Verification: ${IMPACT_VERIFICATION_LABELS[record.verificationStatus]}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Reported result: ${formatImpactResult(record.result)}`}
-                    </p>
-                    <p
-                      className={factClass}
-                    >{`Reported by: ${organizationName}`}</p>
-                    {crisisName ? (
-                      <p className={factClass}>{`Crisis: ${crisisName}`}</p>
-                    ) : null}
-                    <p className={factClass}>
-                      {`Reporting period: ${formatDate(record.reportingPeriod.startsAt)} – ${formatDate(record.reportingPeriod.endsAt)}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Published: ${formatDate(record.publishedAt)}`}
-                    </p>
-                    <p className={factClass}>
-                      {record.evidenceIds.length === 0
-                        ? "Evidence references recorded: none in this sample record"
-                        : `Evidence references recorded: ${record.evidenceIds.length}`}
-                    </p>
-                    <p className={factClass}>
-                      {`Freshness: ${freshness.line}`}
-                    </p>
-                    {freshness.stale ? (
-                      <p className={staleClass}>{freshness.stale}</p>
-                    ) : null}
-                    <p
-                      className={factClass}
-                    >{`Sources: ${sourceNames(record.attribution)}`}</p>
-                  </article>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <Link to="/impact" className={sectionLinkClass}>
-          View all impact records
-        </Link>
-      </section>
-
-      <section aria-labelledby="start-exploring" className="mt-12">
-        <h2 id="start-exploring" className={subsectionTitleClass}>
-          Start exploring
-        </h2>
-        <p className="mt-3 max-w-prose text-base text-slate-700">
-          No account is needed to discover humanitarian information, and the
-          shell remains usable without WebGL or advanced graphics.
-        </p>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
-          {exploreLinks.map((link) => (
-            <li
-              key={link.to}
-              className="rounded-lg border border-slate-200 p-5"
-            >
-              <Link
-                to={link.to}
-                className="rounded-md text-xl font-bold text-primary-deep underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                {link.title}
+      <Reveal index={4}>
+        <section
+          id="methodology"
+          aria-labelledby="home-methodology"
+          className="mt-section scroll-mt-32 border-t border-line pt-8"
+        >
+          <SectionHeading
+            id="home-methodology"
+            eyebrow="Trust and methodology"
+            title="What the labels mean"
+            aside={
+              <Link to="/methodology" className={inlineLinkClass}>
+                Full methodology
               </Link>
-              <p className="mt-2 text-base text-slate-700">{link.text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
+            }
+          />
+          <div className="mt-5 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
+            <CautionNote>
+              {dataset.label} This homepage shows a limited selection of
+              records, not comprehensive coverage, and it is not live
+              information. Freshness is assessed from each record’s
+              last-reviewed date at the current reference instant; the dataset
+              capture date is provenance only. Missing values are shown as
+              unknown, never as zero, and never as absence of need.
+            </CautionNote>
+            <dl className="grid gap-3 text-sm">
+              <div className="border-t border-line pt-2">
+                <dt className="font-medium text-ink">Trust is not relevance</dt>
+                <dd className="mt-0.5 text-body">
+                  A verified organization can be unrelated to a crisis. Trust
+                  and crisis relevance are separate labels.
+                </dd>
+              </div>
+              <div className="border-t border-line pt-2">
+                <dt className="font-medium text-ink">
+                  Requested, pledged, received, delivered
+                </dt>
+                <dd className="mt-0.5 text-body">
+                  These are distinct. A pledge is never presented as delivered
+                  aid, and a click is never presented as aid delivered.
+                </dd>
+              </div>
+              <div className="border-t border-line pt-2">
+                <dt className="font-medium text-ink">No paid verification</dt>
+                <dd className="mt-0.5 text-body">
+                  No organization can buy verification or a favourable ranking.
+                  Unverified organizations are never shown as trusted donation
+                  destinations.
+                </dd>
+              </div>
+            </dl>
+          </div>
+          {hasStoryOrImpact ? (
+            <p className="mt-5 text-sm text-muted">
+              The dataset also holds published stories and impact records. They
+              keep their own sources and verification status.
+            </p>
+          ) : null}
+        </section>
+      </Reveal>
+
+      <Reveal index={5}>
+        <section
+          aria-labelledby="home-pathways"
+          className="mt-section border-t border-line pt-8"
+        >
+          <SectionHeading
+            id="home-pathways"
+            eyebrow="Directory"
+            title="Every pathway"
+          />
+          <ul className="mt-5 grid gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+            {exploreLinks.map((link) => (
+              <li key={link.to} className="bg-surface-raised p-4">
+                <Link
+                  to={link.to}
+                  className="group flex items-center justify-between gap-2 text-sm font-medium text-ink underline-offset-4 transition-colors hover:text-primary-deep hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  {link.title}
+                  <span
+                    aria-hidden="true"
+                    className="text-muted transition-transform group-hover:translate-x-0.5"
+                  >
+                    →
+                  </span>
+                </Link>
+                <p className="mt-1 text-xs leading-relaxed text-body">
+                  {link.text}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </Reveal>
+    </article>
   );
 }

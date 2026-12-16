@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { EmptyState, ErrorState, LoadingState } from "./States";
+import { EmptyState, ErrorState, LoadingState, Skeleton } from "./States";
 
 describe("loading, error and empty states", () => {
   afterEach(() => {
@@ -10,8 +10,21 @@ describe("loading, error and empty states", () => {
   });
 
   it("loading state is announced as status with label", () => {
-    render(<LoadingState label="Loading page" />);
+    const { container } = render(<LoadingState label="Loading page" />);
     expect(screen.getByRole("status")).toHaveTextContent(/loading page/i);
+    // Skeleton blocks are decorative; the status text carries the meaning.
+    expect(container.querySelectorAll(".skeleton").length).toBeGreaterThan(0);
+    expect(container.querySelector(".skeleton")).toHaveAttribute(
+      "aria-hidden",
+      "true"
+    );
+  });
+
+  it("skeleton is composable and always hidden from assistive technology", () => {
+    const { container } = render(<Skeleton className="h-4 w-1/2" />);
+    const block = container.firstElementChild;
+    expect(block).toHaveClass("skeleton", "h-4", "w-1/2");
+    expect(block).toHaveAttribute("aria-hidden", "true");
   });
 
   it("error state is alert with accessible retry button", async () => {
@@ -39,6 +52,19 @@ describe("loading, error and empty states", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/does not mean no need exists/i)
+    ).toBeInTheDocument();
+  });
+
+  it("empty state offers structured next actions", () => {
+    render(
+      <EmptyState
+        title="No organizations listed yet"
+        description="Adjust the filters or browse every organization."
+        actions={<a href="/organizations">Browse all organizations</a>}
+      />
+    );
+    expect(
+      screen.getByRole("link", { name: /browse all organizations/i })
     ).toBeInTheDocument();
   });
 

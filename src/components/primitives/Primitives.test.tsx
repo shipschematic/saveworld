@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sampleDataset } from "../../domain";
 import TrustBadge from "../organizations/TrustBadge";
 import VerificationBadge from "../stories/VerificationBadge";
-import { CautionNote, ContentsNav, StatusBadge } from "./Primitives";
+import { CautionNote, ContentsNav, Reveal, StatusBadge } from "./Primitives";
 import { statusBadgeClass } from "./status-styles";
 
 describe("shared primitives (ticket 37)", () => {
@@ -87,5 +87,18 @@ describe("shared primitives (ticket 37)", () => {
       screen.getByRole("link", { name: "Product principles" })
     ).toHaveAttribute("href", "#principles-heading");
     expect(nav).toBeInTheDocument();
+  });
+
+  it("Reveal is opt-in, staggered and content-first", () => {
+    const { container } = render(
+      <Reveal index={2} className="mt-4">
+        <p>Readable without animation</p>
+      </Reveal>
+    );
+    const wrapper = container.firstElementChild;
+    expect(wrapper).toHaveAttribute("data-reveal");
+    expect(wrapper).toHaveClass("mt-4");
+    expect(wrapper).toHaveStyle({ "--reveal-i": "2" });
+    expect(screen.getByText("Readable without animation")).toBeVisible();
   });
 });

@@ -37,7 +37,7 @@ test("document head carries favicon, theme, social metadata, manifest and basema
 
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     "content",
-    "#115e59"
+    "#faf8f4"
   );
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
     "content",
@@ -72,7 +72,7 @@ test("document head carries favicon, theme, social metadata, manifest and basema
   expect(manifest.status()).toBe(200);
   const manifestJson = await manifest.json();
   expect(manifestJson.name).toMatch(/SAVE THE WORLD/);
-  expect(manifestJson.theme_color).toBe("#115e59");
+  expect(manifestJson.theme_color).toBe("#faf8f4");
 });
 
 test("skip link is first focusable element and targets main", async ({

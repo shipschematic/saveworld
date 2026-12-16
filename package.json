@@ -37,6 +37,8 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
+    "@fontsource/geist-mono": "5.3.1",
+    "@fontsource/geist-sans": "5.3.1",
     "@react-three/fiber": "9.8.2",
     "maplibre-gl": "5.24.2",
     "react": "19.3.1",

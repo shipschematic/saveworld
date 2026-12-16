@@ -285,6 +285,9 @@ describe("shell interactions", () => {
   // Ticket 28 (spec #17): primary navigation must expose every essential
   // product area in both layouts. Expected destinations are the literal
   // route table from spec.md §4.5, independent of the shell's link arrays.
+  // The order follows the grouped shell nav (Explore, Understand, About,
+  // then the visually separate Donate pill); completeness, not order, is
+  // the contract, but the pinned order catches accidental drops.
   const essentialDestinations: ReadonlyArray<
     readonly [label: string, href: string]
   > = [
@@ -294,10 +297,10 @@ describe("shell interactions", () => {
     ["Needs", "/needs"],
     ["Organizations", "/organizations"],
     ["Opportunities", "/opportunities"],
-    ["Donate", "/donate"],
     ["Stories", "/stories"],
     ["Impact", "/impact"],
     ["About", "/about"],
+    ["Donate", "/donate"],
   ];
 
   it("desktop primary navigation exposes every essential destination", async () => {
@@ -371,10 +374,10 @@ describe("shell interactions", () => {
     const nav = screen.getByRole("navigation", { name: "Primary mobile" });
     const needs = within(nav).getByRole("link", { name: "Needs" });
     expect(needs).toHaveAttribute("aria-current", "page");
-    expect(needs.className).toContain("decoration-amber-300");
+    expect(needs.className).toContain("nav-current");
     const crises = within(nav).getByRole("link", { name: "Crises" });
     expect(crises).not.toHaveAttribute("aria-current");
-    expect(crises.className).not.toContain("decoration-amber-300");
+    expect(crises.className).not.toContain("nav-current");
   });
 
   it("footer navigation links every essential area plus transparency pages", async () => {

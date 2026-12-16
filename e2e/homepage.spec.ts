@@ -60,11 +60,34 @@ test("homepage → Explore → crisis profile journey passes with sample and fre
   await expect(page.getByText(/Sample data/i).first()).toBeVisible();
 });
 
-test("homepage selection records link to their working surfaces", async ({
+test("reveal motion is decorative and disabled under reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const reduced = page.locator("[data-reveal]").first();
+  await expect(reduced).toBeVisible();
+  await expect(reduced).toHaveCSS("opacity", "1");
+  await expect(reduced).toHaveCSS("animation-name", "none");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await expect(page.locator("[data-reveal]").first()).toHaveCSS(
+    "animation-name",
+    "reveal-rise"
+  );
+});
+
+test("homepage selections and pathways link to their working surfaces", async ({
   page,
 }) => {
   await page.goto("/");
   const main = page.getByRole("main");
+
+  // The crisis band is a bounded selection, not a feed.
+  await expect(
+    main.getByRole("region", { name: "Crises in view" }).getByRole("listitem")
+  ).toHaveCount(3);
 
   // Crisis selection → crisis profile.
   await main
@@ -76,37 +99,25 @@ test("homepage selection records link to their working surfaces", async ({
     page.getByRole("heading", { level: 1, name: /Sudan conflict/i })
   ).toBeVisible();
 
-  // Story selection → story detail.
+  // Pathway links → their listing surfaces.
   await page.goto("/");
-  await page
-    .getByRole("main")
-    .getByRole("link", {
-      name: /Shelter support in Ukraine: what agencies report/i,
-    })
-    .click();
-  await expect(page).toHaveURL(/\/stories\/ukraine-shelter-support-sample$/);
-  await expect(
-    page.getByRole("heading", { level: 1, name: /Shelter support in Ukraine/i })
-  ).toBeVisible();
-
-  // Section pathways → their listing surfaces.
-  await page.goto("/");
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: /view donation appeals/i })
-    .click();
+  await page.getByRole("main").getByRole("link", { name: "Donate" }).click();
   await expect(page).toHaveURL(/\/donate$/);
   await expect(
     page.getByRole("heading", { level: 1, name: /donate/i })
   ).toBeVisible();
 
   await page.goto("/");
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: /view all needs/i })
-    .click();
+  await page.getByRole("main").getByRole("link", { name: "Needs" }).click();
   await expect(page).toHaveURL(/\/needs$/);
   await expect(
     page.getByRole("heading", { level: 1, name: /needs/i })
+  ).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("main").getByRole("link", { name: "Stories" }).click();
+  await expect(page).toHaveURL(/\/stories$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: /stories/i })
   ).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { sampleDataset } from "../domain";
@@ -39,10 +39,12 @@ describe("HomePage global entry surface (ticket 29)", () => {
     expect(text).not.toMatch(/crises worldwide:\s*\d/i);
   });
 
-  it("renders crisis, need, appeal, story and impact selections from the dataset", () => {
+  it("renders the crisis band from the dataset with context, not a ranking", () => {
     renderHome(sampleDataset, CAPTURE_INSTANT);
 
-    // Crisis selection: actual record, profile link, freshness, unknown affected.
+    const band = screen.getByRole("region", { name: /crises in view/i });
+    // One short band, capped at three records.
+    expect(within(band).getAllByRole("listitem")).toHaveLength(3);
     expect(
       screen.getByRole("link", { name: /sudan conflict \(sample record\)/i })
     ).toHaveAttribute("href", "/crises/sudan-conflict");
@@ -54,54 +56,23 @@ describe("HomePage global entry surface (ticket 29)", () => {
         /Affected people: unknown — not available in this sample record/
       ).length
     ).toBeGreaterThan(0);
+    expect(within(band).getAllByText("Sources").length).toBeGreaterThan(0);
 
-    // Need selection: humanized category, crisis context, freshness.
-    expect(screen.getByText(/Food and nutrition/)).toBeVisible();
+    // The five long record sections are gone; their pathways remain.
     expect(
-      screen.getByRole("link", { name: /view all needs/i })
-    ).toHaveAttribute("href", "/needs");
-
-    // Appeal selection: actual active record, destination facts, no external CTA.
+      screen.queryByRole("link", { name: /view all needs/i })
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByText(/WFP emergency appeal for Sudan \(sample record\)/)
-    ).toBeVisible();
-    expect(screen.getAllByText(/World Food Programme/).length).toBeGreaterThan(
-      0
+      screen.queryByRole("link", { name: /view donation appeals/i })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Needs" })).toHaveAttribute(
+      "href",
+      "/needs"
     );
-    expect(
-      screen.getAllByText(/Destination last checked: 12 Jun 2026/).length
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByText(/Funding requested: unknown/i).length
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText(/Example Collective/)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /view donation appeals/i })
-    ).toHaveAttribute("href", "/donate");
-
-    // Story selection: published record linked to its detail page.
-    expect(
-      screen.getByRole("link", {
-        name: /Shelter support in Ukraine: what agencies report/i,
-      })
-    ).toHaveAttribute("href", "/stories/ukraine-shelter-support-sample");
-    expect(screen.getByText(/Published: 15 May 2026/)).toBeVisible();
-
-    // Impact selection: organization-reported labelled, unknown result stays unknown.
-    expect(
-      screen.getByText(/Emergency food assistance in Sudan \(sample summary\)/)
-    ).toBeVisible();
-    expect(
-      screen.getAllByText(
-        /reported this result itself — it is not verified by an independent source/i
-      ).length
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByText(/Unknown — quantity not recorded/).length
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByText(/Evidence references recorded: none/i).length
-    ).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Donate" })).toHaveAttribute(
+      "href",
+      "/donate"
+    );
   });
 
   it("never renders an external donation destination from the homepage", () => {

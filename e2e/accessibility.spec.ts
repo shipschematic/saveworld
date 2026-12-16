@@ -8,6 +8,13 @@ import { expect, test, type Page } from "@playwright/test";
  */
 
 async function expectNoAxeViolations(page: Page, label: string) {
+  // The entrance reveal animates opacity; axe would otherwise sample text
+  // mid-fade and report false contrast failures. Audit the settled page.
+  await page.evaluate(async () => {
+    await Promise.allSettled(
+      document.getAnimations().map((animation) => animation.finished)
+    );
+  });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

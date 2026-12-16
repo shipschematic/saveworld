@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   statusBadgeClass,
   type StatusBadgeVariant,
@@ -85,5 +85,30 @@ export function ContentsNav({
         ))}
       </ol>
     </nav>
+  );
+}
+
+/**
+ * Opt-in entrance reveal. Pure CSS (see index.css `[data-reveal]`): the
+ * animation runs on mount and is disabled entirely under reduced motion, so
+ * content is never hidden behind JavaScript. `index` staggers siblings.
+ */
+export function Reveal({
+  children,
+  index = 0,
+  className,
+}: {
+  children: ReactNode;
+  index?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      data-reveal=""
+      className={className}
+      style={{ "--reveal-i": index } as CSSProperties}
+    >
+      {children}
+    </div>
   );
 }

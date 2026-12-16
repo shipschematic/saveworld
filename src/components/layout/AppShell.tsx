@@ -14,32 +14,66 @@ import {
 } from "react-router-dom";
 import { DETAIL_NOT_FOUND_TITLES, DETAIL_TITLE_NAMES } from "./detail-titles";
 
-const primaryLinks = [
-  { to: "/", label: "Home", end: true },
-  { to: "/explore", label: "Explore", end: false },
-  { to: "/crises", label: "Crises", end: false },
-  { to: "/needs", label: "Needs", end: false },
-  { to: "/organizations", label: "Organizations", end: false },
-  { to: "/opportunities", label: "Opportunities", end: false },
-  { to: "/donate", label: "Donate", end: false },
-  { to: "/stories", label: "Stories", end: false },
-  { to: "/impact", label: "Impact", end: false },
-  { to: "/about", label: "About", end: false },
-] as const;
+type NavItem = { to: string; label: string; end: boolean };
 
-const footerLinks = [
-  { to: "/explore", label: "Explore" },
-  { to: "/crises", label: "Crises" },
-  { to: "/needs", label: "Needs" },
-  { to: "/organizations", label: "Organizations" },
-  { to: "/opportunities", label: "Opportunities" },
-  { to: "/donate", label: "Donate" },
-  { to: "/stories", label: "Stories" },
-  { to: "/impact", label: "Impact" },
-  { to: "/about", label: "About" },
-  { to: "/methodology", label: "Methodology" },
-  { to: "/sources", label: "Sources" },
-] as const;
+const navGroups: ReadonlyArray<{ label: string; links: readonly NavItem[] }> = [
+  {
+    label: "Explore",
+    links: [
+      { to: "/", label: "Home", end: true },
+      { to: "/explore", label: "Explore", end: false },
+      { to: "/crises", label: "Crises", end: false },
+      { to: "/needs", label: "Needs", end: false },
+      { to: "/organizations", label: "Organizations", end: false },
+      { to: "/opportunities", label: "Opportunities", end: false },
+    ],
+  },
+  {
+    label: "Understand",
+    links: [
+      { to: "/stories", label: "Stories", end: false },
+      { to: "/impact", label: "Impact", end: false },
+    ],
+  },
+  {
+    label: "About",
+    links: [{ to: "/about", label: "About", end: false }],
+  },
+];
+
+const donateLink: NavItem = { to: "/donate", label: "Donate", end: false };
+
+const footerGroups: ReadonlyArray<{
+  label: string;
+  links: ReadonlyArray<{ to: string; label: string }>;
+}> = [
+  {
+    label: "Explore",
+    links: [
+      { to: "/explore", label: "Explore" },
+      { to: "/crises", label: "Crises" },
+      { to: "/needs", label: "Needs" },
+      { to: "/organizations", label: "Organizations" },
+      { to: "/opportunities", label: "Opportunities" },
+      { to: "/donate", label: "Donate" },
+    ],
+  },
+  {
+    label: "Understand",
+    links: [
+      { to: "/stories", label: "Stories" },
+      { to: "/impact", label: "Impact" },
+    ],
+  },
+  {
+    label: "Trust",
+    links: [
+      { to: "/about", label: "About" },
+      { to: "/methodology", label: "Methodology" },
+      { to: "/sources", label: "Sources" },
+    ],
+  },
+];
 
 const titles: Record<string, string> = {
   "/": "SAVE THE WORLD",
@@ -84,17 +118,74 @@ function titleForPathname(pathname: string): string {
   return "Page not found | SAVE THE WORLD";
 }
 
-const navLinkClass =
-  (displayClass: string) =>
-  ({ isActive }: { isActive: boolean }) =>
-    `${displayClass} min-h-11 items-center rounded-md px-3 py-2 text-base font-medium focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
-      isActive
-        ? "bg-white/15 text-white underline decoration-amber-300 decoration-2 underline-offset-4"
-        : "text-teal-50 hover:bg-white/10 hover:text-white"
-    }`;
+const linkBase =
+  "inline-flex items-center rounded-full font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-const linkClass = navLinkClass("inline-flex");
-const mobileLinkClass = navLinkClass("flex");
+function navLinkClass({ isActive }: { isActive: boolean }): string {
+  return `${linkBase} min-h-9 px-2.5 py-1.5 text-meta ${
+    isActive
+      ? "nav-current text-ink"
+      : "text-body hover:bg-surface-sunken hover:text-ink"
+  }`;
+}
+
+function mobileLinkClass({ isActive }: { isActive: boolean }): string {
+  return `${linkBase} min-h-11 w-full justify-between px-3 py-2 text-sm ${
+    isActive
+      ? "nav-current bg-surface-sunken text-ink"
+      : "text-body hover:bg-surface-sunken hover:text-ink"
+  }`;
+}
+
+function donatePillClass({ isActive }: { isActive: boolean }): string {
+  return `${linkBase} min-h-9 justify-center border px-4 py-1.5 text-meta ${
+    isActive
+      ? "nav-current no-underline border-ink bg-ink text-surface hover:bg-ink-soft"
+      : "border-line-strong text-ink hover:border-ink hover:bg-surface-sunken"
+  }`;
+}
+
+function mobileDonatePillClass({ isActive }: { isActive: boolean }): string {
+  return `${linkBase} min-h-11 w-full justify-center border px-4 py-2 text-sm ${
+    isActive
+      ? "nav-current no-underline border-ink bg-ink text-surface hover:bg-ink-soft"
+      : "border-line-strong text-ink hover:border-ink hover:bg-surface-sunken"
+  }`;
+}
+
+const footerLinkClass =
+  "inline-flex min-h-10 items-center text-sm text-body underline-offset-4 transition-colors hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+function SearchIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      className="size-4"
+    >
+      <circle cx="8.5" cy="8.5" r="5.25" />
+      <path d="m12.5 12.5 4 4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      className="size-4"
+    >
+      <path d="M4 10h11M11 5.5 15.5 10 11 14.5" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -225,146 +316,201 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans text-slate-900">
+    <div className="flex min-h-screen flex-col bg-surface font-sans text-ink">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-amber-300 focus:px-4 focus:py-2 focus:font-semibold focus:text-slate-950 focus:outline-3 focus:outline-offset-2 focus:outline-slate-950"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-surface focus:outline-2 focus:outline-offset-2 focus:outline-focus"
       >
         Skip to main content
       </a>
 
-      <header ref={headerRef} className="bg-teal-950 text-white">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-6 lg:px-8">
-          <Link
-            to="/"
-            className="rounded-md text-xl font-extrabold tracking-wide focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
-          >
-            SAVE THE WORLD
-          </Link>
-
-          <nav aria-label="Primary" className="ml-auto hidden lg:block">
-            <ul className="flex flex-wrap items-center gap-1">
-              {primaryLinks.map((link) => (
-                <li key={link.to}>
-                  <NavLink to={link.to} end={link.end} className={linkClass}>
-                    {link.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <form
-            role="search"
-            aria-label="Search SAVE THE WORLD"
-            onSubmit={handleSearch}
-            className="order-3 flex w-full items-center gap-2 lg:order-none lg:w-auto"
-          >
-            <label htmlFor="site-search" className="sr-only">
-              Search
-            </label>
-            <input
-              id="site-search"
-              name="q"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search"
-              className="min-h-11 w-full rounded-md border border-teal-700 bg-white px-3 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-300 lg:w-44"
-            />
-            <button
-              type="submit"
-              className="inline-flex min-h-11 shrink-0 items-center rounded-md bg-amber-300 px-4 py-2 font-semibold text-slate-950 hover:bg-amber-200 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-40 border-b border-line bg-surface/85 backdrop-blur-md"
+      >
+        <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 md:h-[72px] md:flex-nowrap md:gap-4 md:py-0">
+            <Link
+              to="/"
+              className="order-1 inline-flex min-h-11 items-center rounded-full font-display text-meta font-semibold tracking-[0.16em] text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus sm:text-sm"
             >
-              Search
+              SAVE THE WORLD
+            </Link>
+
+            <form
+              role="search"
+              aria-label="Search SAVE THE WORLD"
+              onSubmit={handleSearch}
+              className="order-3 w-full md:order-2 md:ml-auto md:w-auto"
+            >
+              <label htmlFor="site-search" className="sr-only">
+                Search
+              </label>
+              <div className="relative w-full md:w-56 lg:w-64">
+                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
+                  <SearchIcon />
+                </span>
+                <input
+                  id="site-search"
+                  name="q"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search records"
+                  className="h-10 w-full rounded-full border border-line bg-surface-sunken pr-11 pl-9 text-sm text-ink placeholder:text-muted focus-visible:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:h-9"
+                />
+                <button
+                  type="submit"
+                  aria-label="Search"
+                  className="absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  <ArrowIcon />
+                </button>
+              </div>
+            </form>
+
+            <button
+              ref={menuToggleRef}
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-navigation"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="order-2 ml-auto inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:order-3 xl:hidden"
+            >
+              {menuOpen ? "Close menu" : "Menu"}
             </button>
-          </form>
+          </div>
 
-          <button
-            ref={menuToggleRef}
-            type="button"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-navigation"
-            onClick={() => setMenuOpen((open) => !open)}
-            className="ml-auto inline-flex min-h-11 items-center rounded-md border border-teal-700 px-4 py-2 font-semibold hover:bg-white/10 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-300 lg:hidden"
-          >
-            {menuOpen ? "Close menu" : "Menu"}
-          </button>
-        </div>
-
-        {menuOpen ? (
-          <nav
-            id="mobile-navigation"
-            aria-label="Primary mobile"
-            className="border-t border-teal-800 lg:hidden"
-          >
-            <ul className="mx-auto w-full max-w-7xl px-4 py-2 sm:px-6">
-              {primaryLinks.map((link) => (
-                <li key={link.to}>
-                  <NavLink
-                    to={link.to}
-                    end={link.end}
-                    className={mobileLinkClass}
+          <div className="hidden border-t border-line xl:block">
+            <nav aria-label="Primary" className="block">
+              <ul className="flex w-full items-center gap-6 py-2">
+                {navGroups.map((group, groupIndex) => (
+                  <li
+                    key={group.label}
+                    className={
+                      groupIndex === 0
+                        ? "flex items-center gap-3"
+                        : "flex items-center gap-3 border-l border-line pl-6"
+                    }
                   >
-                    {link.label}
+                    <p className="eyebrow">{group.label}</p>
+                    <ul className="flex items-center gap-0.5">
+                      {group.links.map((link) => (
+                        <li key={link.to}>
+                          <NavLink
+                            to={link.to}
+                            end={link.end}
+                            className={navLinkClass}
+                          >
+                            {link.label}
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+                <li className="ml-auto">
+                  <NavLink
+                    to={donateLink.to}
+                    end={donateLink.end}
+                    className={donatePillClass}
+                  >
+                    Donate
                   </NavLink>
                 </li>
+              </ul>
+            </nav>
+          </div>
+
+          {menuOpen ? (
+            <nav
+              id="mobile-navigation"
+              aria-label="Primary mobile"
+              className="max-h-[calc(100dvh-8rem)] overflow-y-auto border-t border-line pb-4 xl:hidden"
+            >
+              {navGroups.map((group) => (
+                <div key={group.label} className="pt-4">
+                  <p className="eyebrow px-3">{group.label}</p>
+                  <ul className="mt-1">
+                    {group.links.map((link) => (
+                      <li key={link.to}>
+                        <NavLink
+                          to={link.to}
+                          end={link.end}
+                          className={mobileLinkClass}
+                        >
+                          {link.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
-          </nav>
-        ) : null}
+              <div className="mt-4 border-t border-line px-3 pt-4">
+                <NavLink
+                  to={donateLink.to}
+                  end={donateLink.end}
+                  className={mobileDonatePillClass}
+                >
+                  Donate
+                </NavLink>
+              </div>
+            </nav>
+          ) : null}
+        </div>
       </header>
 
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 outline-none focus:outline-none sm:px-6 lg:px-8"
+        className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-10 outline-none focus:outline-none sm:px-6 lg:px-8 lg:py-14"
       >
         {children}
       </main>
 
       <footer
         aria-label="Site footer"
-        className="border-t border-slate-200 bg-slate-50"
+        className="border-t border-line bg-surface-sunken"
       >
-        <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
+        <div className="mx-auto grid w-full max-w-[1200px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr_1fr] lg:px-8">
           <div>
-            <p className="text-lg font-extrabold text-slate-950">
+            <p className="font-display text-sm font-semibold tracking-[0.16em] text-ink">
               SAVE THE WORLD
             </p>
-            <p className="mt-2 text-base text-slate-700">
-              The world needs help. You can make a difference.
+            <p className="mt-3 max-w-[32ch] text-sm leading-relaxed text-body">
+              Humanitarian intelligence and action, through official
+              organizational channels.
             </p>
-            <p className="mt-2 text-base text-slate-700">
-              Discover. Understand. Match. Act. Measure.
+            <p className="eyebrow mt-6">
+              Discover · Understand · Match · Act · Measure
             </p>
           </div>
-          <nav aria-label="Footer">
-            <h2 className="text-base font-bold text-slate-950">Explore</h2>
-            <ul className="mt-3 space-y-1">
-              {footerLinks.map((link) => (
-                <li key={`${link.to}-${link.label}`}>
-                  <Link
-                    to={link.to}
-                    className="inline-flex min-h-11 items-center rounded-md text-base text-teal-900 underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <nav
+            aria-label="Footer"
+            className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-3"
+          >
+            {footerGroups.map((group) => (
+              <div key={group.label}>
+                <h2 className="eyebrow">{group.label}</h2>
+                <ul className="mt-2">
+                  {group.links.map((link) => (
+                    <li key={`${link.to}-${link.label}`}>
+                      <Link to={link.to} className={footerLinkClass}>
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </nav>
-          <div>
-            <h2 className="text-base font-bold text-slate-950">
-              About this platform
-            </h2>
-            <p className="mt-3 text-base text-slate-700">
-              Public discovery needs no account, and this shell works without
-              WebGL or advanced graphics.
-            </p>
-            <p className="mt-2 text-base text-slate-700">
-              SAVE THE WORLD does not collect donations. Contributions go
-              directly to official organizations.
+        </div>
+        <div className="border-t border-line">
+          <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-muted sm:px-6 lg:px-8">
+            <p>© 2026 SAVE THE WORLD · Sample dataset</p>
+            <p>
+              No donations collected. Public discovery needs no account and no
+              WebGL.
             </p>
           </div>
         </div>

@@ -139,7 +139,7 @@ test("primary navigation marks the current section only, on detail routes too", 
     const current = nav.locator('a[aria-current="page"]');
     await expect(current).toHaveCount(1);
     await expect(current).toHaveText(detail.section);
-    await expect(current).toHaveClass(/decoration-amber-300/);
+    await expect(current).toHaveClass(/nav-current/);
   }
 });
 
