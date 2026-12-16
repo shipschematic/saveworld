@@ -156,12 +156,23 @@ test.describe("explore globe", () => {
           const { width, height } = offscreen;
           const data = ctx.getImageData(0, 0, width, height).data;
 
-          // Mobile emulation renders the element at a fractional
-          // device-pixel width (e.g. 358 CSS px at DPR 2.75), so the
-          // last column is a neutral blend of the container and the
-          // page behind it; overlay scrollbars can add a grey strip
-          // too. Exclude that neutral strip from the framing evidence
-          // (a cropped sphere would still reach it).
+          // Element screenshots are clipped on device-pixel
+          // boundaries. When the element sits at a fractional CSS
+          // offset (the shell lays the globe out at e.g. y=1718.375)
+          // or the device pixel ratio is fractional (mobile Chrome,
+          // DPR 2.75), the clip can include up to one device pixel of
+          // rounding plus one CSS pixel of the page behind the
+          // container on each edge. That page is warm surface
+          // #faf8f4 after the redesign, which is neither the slate-950
+          // container nor a neutral scrollbar, so the scans below must
+          // not treat it as globe content. The guard band is smaller
+          // than the 2% margin asserted, so a genuinely cropped sphere
+          // still fails.
+          const edgeGuard = Math.ceil(window.devicePixelRatio) + 1;
+
+          // Overlay scrollbars can add a grey strip inside the element
+          // edge; exclude it from the framing evidence (a cropped
+          // sphere would still reach it).
           let contentRight = width;
           stripScan: for (let x = width - 1; x >= width * 0.9; x -= 1) {
             let grey = 0;
@@ -187,6 +198,7 @@ test.describe("explore globe", () => {
               break stripScan;
             }
           }
+          contentRight = Math.max(contentRight, edgeGuard + 1);
 
           // Category colours present among the sample crises
           // (conflict red, natural-disaster orange) — markers render
@@ -204,8 +216,8 @@ test.describe("explore globe", () => {
           // Element screenshots are composited opaque over the
           // slate-950 container, so "globe" pixels are those far
           // from the container background rgb(2, 6, 23).
-          for (let y = 0; y < height; y += step) {
-            for (let x = 0; x < contentRight; x += step) {
+          for (let y = edgeGuard; y < height - edgeGuard; y += step) {
+            for (let x = edgeGuard; x < contentRight; x += step) {
               const i = (y * width + x) * 4;
               const r = data[i] ?? 0;
               const g = data[i + 1] ?? 0;
@@ -230,6 +242,7 @@ test.describe("explore globe", () => {
             width,
             contentRight,
             height,
+            edgeGuard,
             minX,
             maxX,
             minY,
@@ -241,17 +254,20 @@ test.describe("explore globe", () => {
       );
 
       expect(analysis.maxX).toBeGreaterThan(-1);
-      const topMargin = analysis.minY / analysis.height;
-      const bottomMargin = 1 - analysis.maxY / analysis.height;
-      const leftMargin = analysis.minX / analysis.contentRight;
-      const rightMargin = 1 - analysis.maxX / analysis.contentRight;
+      const usableHeight = analysis.height - 2 * analysis.edgeGuard;
+      const usableWidth = analysis.contentRight - analysis.edgeGuard;
+      const topMargin = (analysis.minY - analysis.edgeGuard) / usableHeight;
+      const bottomMargin =
+        (analysis.height - analysis.edgeGuard - analysis.maxY) / usableHeight;
+      const leftMargin = (analysis.minX - analysis.edgeGuard) / usableWidth;
+      const rightMargin = (analysis.contentRight - analysis.maxX) / usableWidth;
       // Complete sphere: clear of every canvas edge (ISSUE-007 crop).
       expect(topMargin).toBeGreaterThan(0.02);
       expect(bottomMargin).toBeGreaterThan(0.02);
       expect(leftMargin).toBeGreaterThan(0.02);
       expect(rightMargin).toBeGreaterThan(0.02);
       // The sphere is the first impression: it fills most of the frame.
-      const heightFraction = (analysis.maxY - analysis.minY) / analysis.height;
+      const heightFraction = (analysis.maxY - analysis.minY) / usableHeight;
       expect(heightFraction).toBeGreaterThan(0.55);
       expect(heightFraction).toBeLessThan(0.96);
       // Front-facing markers in the default view (step-2 sampling).
