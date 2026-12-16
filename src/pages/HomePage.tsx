@@ -14,6 +14,11 @@ const exploreLinks = [
     text: "Browse the crisis directory.",
   },
   {
+    to: "/needs",
+    title: "Needs",
+    text: "See needs and opportunity gaps.",
+  },
+  {
     to: "/organizations",
     title: "Organizations",
     text: "Find trustworthy organizations.",
@@ -22,6 +27,21 @@ const exploreLinks = [
     to: "/opportunities",
     title: "Opportunities",
     text: "Discover ways to contribute time and skills.",
+  },
+  {
+    to: "/donate",
+    title: "Donate",
+    text: "Find official donation destinations run by organizations.",
+  },
+  {
+    to: "/stories",
+    title: "Stories",
+    text: "Read stories with sources and attribution.",
+  },
+  {
+    to: "/impact",
+    title: "Impact",
+    text: "See how assistance and outcomes are measured.",
   },
 ] as const;
 

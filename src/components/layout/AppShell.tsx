@@ -11,18 +11,27 @@ const primaryLinks = [
   { to: "/", label: "Home", end: true },
   { to: "/explore", label: "Explore", end: false },
   { to: "/crises", label: "Crises", end: false },
+  { to: "/needs", label: "Needs", end: false },
   { to: "/organizations", label: "Organizations", end: false },
   { to: "/opportunities", label: "Opportunities", end: false },
+  { to: "/donate", label: "Donate", end: false },
+  { to: "/stories", label: "Stories", end: false },
+  { to: "/impact", label: "Impact", end: false },
   { to: "/about", label: "About", end: false },
 ] as const;
 
 const footerLinks = [
+  { to: "/explore", label: "Explore" },
+  { to: "/crises", label: "Crises" },
+  { to: "/needs", label: "Needs" },
+  { to: "/organizations", label: "Organizations" },
+  { to: "/opportunities", label: "Opportunities" },
+  { to: "/donate", label: "Donate" },
+  { to: "/stories", label: "Stories" },
+  { to: "/impact", label: "Impact" },
   { to: "/about", label: "About" },
   { to: "/methodology", label: "Methodology" },
   { to: "/sources", label: "Sources" },
-  { to: "/crises", label: "Crises" },
-  { to: "/organizations", label: "Organizations" },
-  { to: "/donate", label: "Donate" },
 ] as const;
 
 const titles: Record<string, string> = {
@@ -68,12 +77,17 @@ function titleForPathname(pathname: string): string {
   return "Page not found | SAVE THE WORLD";
 }
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex min-h-11 items-center rounded-md px-3 py-2 text-base font-medium focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
-    isActive
-      ? "bg-white/15 text-white underline decoration-amber-300 decoration-2 underline-offset-4"
-      : "text-teal-50 hover:bg-white/10 hover:text-white"
-  }`;
+const navLinkClass =
+  (displayClass: string) =>
+  ({ isActive }: { isActive: boolean }) =>
+    `${displayClass} min-h-11 items-center rounded-md px-3 py-2 text-base font-medium focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+      isActive
+        ? "bg-white/15 text-white underline decoration-amber-300 decoration-2 underline-offset-4"
+        : "text-teal-50 hover:bg-white/10 hover:text-white"
+    }`;
+
+const linkClass = navLinkClass("inline-flex");
+const mobileLinkClass = navLinkClass("flex");
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -178,7 +192,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   <NavLink
                     to={link.to}
                     end={link.end}
-                    className="flex min-h-11 items-center rounded-md px-3 py-2 text-base font-medium text-teal-50 hover:bg-white/10 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+                    className={mobileLinkClass}
                   >
                     {link.label}
                   </NavLink>
