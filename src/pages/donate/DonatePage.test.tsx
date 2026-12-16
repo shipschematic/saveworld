@@ -1,0 +1,169 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import { sampleDataset } from "../../domain";
+import type { DomainDataset } from "../../domain";
+import DonatePage from "./DonatePage";
+
+const NOW = new Date("2026-06-15T12:00:00.000Z");
+
+function renderPage(dataset: DomainDataset = sampleDataset, now: Date = NOW) {
+  return render(
+    <MemoryRouter>
+      <DonatePage dataset={dataset} now={now} />
+    </MemoryRouter>
+  );
+}
+
+function appealHeadings(): string[] {
+  return screen
+    .queryAllByRole("heading", { level: 3 })
+    .map((h) => h.textContent ?? "");
+}
+
+function externalDonateLinks(): HTMLAnchorElement[] {
+  return screen
+    .queryAllByRole("link", { name: /Donate through/i })
+    .filter(
+      (el) => el.getAttribute("target") === "_blank"
+    ) as HTMLAnchorElement[];
+}
+
+describe("donation discovery page", () => {
+  it("lists only eligible sample appeals with sample labelling and the no-payment disclosure, requiring no account", () => {
+    const { container } = renderPage();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /donate/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/sample data/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/SAVE THE WORLD does not collect or process donations/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(
+        /Donations are processed by the organization, never by SAVE THE WORLD/
+      ).length
+    ).toBeGreaterThan(0);
+    expect(appealHeadings().join(" | ")).toContain("WFP emergency appeal");
+    expect(appealHeadings().join(" | ")).toContain("UNHCR Ukraine appeal");
+    expect(externalDonateLinks()).toHaveLength(2);
+    expect(externalDonateLinks().map((a) => a.getAttribute("href"))).toEqual(
+      expect.arrayContaining(["https://www.wfp.org/", "https://www.unhcr.org/"])
+    );
+    // The paused, unverified fictional appeal is never presented here:
+    // no title, no destination link.
+    expect(
+      screen.queryByText(/Example Collective appeal/)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Donate through Example/i })
+    ).not.toBeInTheDocument();
+    expect(
+      container.querySelector('a[href="https://example.org/donate"]')
+    ).toBeNull();
+    // No payment collection UI and no account gate.
+    expect(
+      screen.queryByLabelText(/card number|credit card/i)
+    ).not.toBeInTheDocument();
+    expect(container.querySelector('input[type="password"]')).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /pay|check ?out/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/create an account|sign in to donate/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("searches appeals by text", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(
+      screen.getByRole("searchbox", { name: /search donation appeals/i }),
+      "Ukraine"
+    );
+    expect(appealHeadings()).toHaveLength(1);
+    expect(appealHeadings()[0]).toContain("UNHCR Ukraine appeal");
+  });
+
+  it("filters by crisis and by organization", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.selectOptions(
+      screen.getByLabelText(/^Crisis$/i),
+      "crisis-sudan-conflict"
+    );
+    expect(appealHeadings()).toHaveLength(1);
+    expect(appealHeadings()[0]).toContain("WFP emergency appeal");
+
+    await user.selectOptions(screen.getByLabelText(/^Crisis$/i), "");
+    await user.selectOptions(
+      screen.getByLabelText(/^Organization$/i),
+      "org-unhcr"
+    );
+    expect(appealHeadings()).toHaveLength(1);
+    expect(appealHeadings()[0]).toContain("UNHCR Ukraine appeal");
+  });
+
+  it("filters by appeal type and trust classification, shows an honest empty state, and clear-filters restores all", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      screen.getByRole("checkbox", { name: /Emergency response/ })
+    );
+    expect(appealHeadings()).toHaveLength(0);
+    expect(screen.getByText(/No donation appeals match/i)).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /clear.*(search|filter)/i })
+    );
+    expect(appealHeadings()).toHaveLength(2);
+
+    // Uncheck the only present trust classification (VERIFIED).
+    await user.click(screen.getByRole("checkbox", { name: /^VERIFIED$/ }));
+    expect(appealHeadings()).toHaveLength(0);
+    expect(screen.getByText(/No donation appeals match/i)).toBeInTheDocument();
+  });
+
+  it("withdraws every appeal once trust assessments expire (expiry-aware eligibility)", () => {
+    renderPage(sampleDataset, new Date("2027-01-01T12:00:00.000Z"));
+    expect(appealHeadings()).toHaveLength(0);
+    expect(externalDonateLinks()).toHaveLength(0);
+    expect(
+      screen.getAllByText(/No eligible donation appeals are listed/i).length
+    ).toBeGreaterThan(0);
+  });
+
+  it("never lists an active appeal from an UNVERIFIED organization, even with a verified destination", () => {
+    const dataset: DomainDataset = {
+      ...sampleDataset,
+      donationAppeals: sampleDataset.donationAppeals.map((appeal) =>
+        appeal.id === "appeal-example-collective"
+          ? {
+              ...appeal,
+              status: "active" as const,
+              destinationVerificationStatus: "verified" as const,
+              destinationLastCheckedAt: "2026-06-12T00:00:00.000Z",
+            }
+          : appeal
+      ),
+    };
+    const { container } = renderPage(dataset);
+    expect(appealHeadings()).toHaveLength(2);
+    expect(
+      screen.queryByText(/Example Collective appeal/)
+    ).not.toBeInTheDocument();
+    expect(
+      container.querySelector('a[href="https://example.org/donate"]')
+    ).toBeNull();
+  });
+
+  it("explains that unverifiable or unavailable destinations are withdrawn, not promoted", () => {
+    renderPage();
+    expect(
+      screen.getByText(
+        /cannot be verified|not be verified.*withdrawn|withdrawn/i
+      )
+    ).toBeInTheDocument();
+  });
+});
