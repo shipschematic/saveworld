@@ -11,7 +11,9 @@ import {
   applyOrganizationFilters,
   createDefaultFilters,
   getCurrentTrustAssessment,
+  resolveReferenceInstant,
   sampleDataset,
+  type ReferenceInstantInput,
 } from "../../domain";
 import type {
   DomainDataset,
@@ -44,11 +46,12 @@ function matchesSearch(org: Organization, query: string): boolean {
 
 export default function OrganizationsDirectoryPage({
   dataset = sampleDataset,
-  now = new Date(),
+  now,
 }: {
   dataset?: DomainDataset;
-  now?: Date;
+  now?: ReferenceInstantInput;
 }) {
+  const referenceInstant = resolveReferenceInstant(now);
   const defaults = useMemo(() => createDefaultFilters().organizations, []);
   const [filters, setFilters] = useState<OrganizationFilters>(defaults);
   const [searchQuery, setSearchQuery] = useState("");
@@ -83,13 +86,19 @@ export default function OrganizationsDirectoryPage({
       published,
       filters,
       dataset.trustAssessments,
-      now
+      referenceInstant
     ).filter((org) => matchesSearch(org, searchQuery));
     // Neutral alphabetical order only. Alphabetical order is not a trust
     // or recommendation ranking, and no organization can purchase a
     // favourable position.
     return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "en-GB"));
-  }, [published, filters, dataset.trustAssessments, searchQuery, now]);
+  }, [
+    published,
+    filters,
+    dataset.trustAssessments,
+    searchQuery,
+    referenceInstant,
+  ]);
 
   const relationshipCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -338,7 +347,10 @@ export default function OrganizationsDirectoryPage({
                           {org.geographicOperations.map(regionLabel).join(", ")}
                         </p>
                         <div className="mt-2">
-                          <TrustBadge assessment={assessment} now={now} />
+                          <TrustBadge
+                            assessment={assessment}
+                            now={referenceInstant}
+                          />
                         </div>
                         <p className="mt-3 max-w-prose text-base text-slate-700">
                           {org.description}

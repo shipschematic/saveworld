@@ -10,9 +10,11 @@ import {
   freshnessLabel,
 } from "../../components/stories/story-labels";
 import {
-  getAttributionFreshness,
+  getAttributionFreshnessAtReferenceInstant,
+  resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
+  type ReferenceInstantInput,
 } from "../../domain";
 
 /**
@@ -23,7 +25,7 @@ import {
  * withdrawn slugs get the same not-found state as unknown slugs, with
  * no title or body leakage. Media goes through the rights/consent gate
  * in MediaReferences; editorial source, publication date and review
- * status (freshness as of capture) are always shown.
+ * status (freshness as of the unified reference instant) are always shown.
  */
 
 const badgeClass =
@@ -36,10 +38,10 @@ export default function StoryDetailPage({
   now,
 }: {
   dataset?: DomainDataset;
-  now?: string;
+  now?: ReferenceInstantInput;
 }) {
   const { slug } = useParams();
-  const referenceNow = now ?? dataset.capturedAt;
+  const referenceNow = resolveReferenceInstant(now);
 
   const sourcesById = useMemo(
     () => new Map(dataset.sources.map((s) => [s.id, s])),
@@ -86,7 +88,10 @@ export default function StoryDetailPage({
     );
   }
 
-  const freshness = getAttributionFreshness(story.attribution, referenceNow);
+  const freshness = getAttributionFreshnessAtReferenceInstant(
+    story.attribution,
+    referenceNow
+  );
   const isStale = freshness === "stale";
   const crisis = story.crisisId ? crisesById.get(story.crisisId) : undefined;
   const organizations = story.organizationIds

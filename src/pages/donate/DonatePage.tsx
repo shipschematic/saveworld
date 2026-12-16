@@ -10,7 +10,9 @@ import { appealTypeLabel } from "../../components/organizations/organization-lab
 import {
   APPEAL_TYPES,
   TRUST_CLASSIFICATIONS,
+  resolveReferenceInstant,
   sampleDataset,
+  type ReferenceInstantInput,
 } from "../../domain";
 import type {
   AppealType,
@@ -50,9 +52,9 @@ export default function DonatePage({
   now,
 }: {
   dataset?: DomainDataset;
-  now?: Date;
+  now?: ReferenceInstantInput;
 }) {
-  const referenceNow = useMemo(() => now ?? new Date(), [now]);
+  const referenceNow = useMemo(() => resolveReferenceInstant(now), [now]);
   const defaults = useMemo(createDefaultDonationFilters, []);
   const [filters, setFilters] = useState<DonationDiscoveryFilters>(defaults);
 

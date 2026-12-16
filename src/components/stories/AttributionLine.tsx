@@ -1,11 +1,16 @@
-import { getAttributionFreshness } from "../../domain";
+import {
+  getAttributionFreshnessAtReferenceInstant,
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
+} from "../../domain";
 import type { Attribution, Source } from "../../domain";
 import { formatDate, freshnessLabel } from "./story-labels";
 
 /**
  * Named editorial/source attribution with publication, retrieval and
  * review dates, confidence and derived freshness (spec §§4.6–4.7).
- * Freshness is computed as of `now` (dataset capture by default).
+ * Freshness is computed as of the unified reference instant (`now`,
+ * resolved once; real clock by default when omitted).
  */
 export default function AttributionLine({
   attribution,
@@ -15,13 +20,17 @@ export default function AttributionLine({
 }: {
   attribution: Attribution;
   sourcesById: ReadonlyMap<string, Source>;
-  now: string;
+  now?: ReferenceInstantInput;
   sourceLabel?: string;
 }) {
+  const referenceInstant = resolveReferenceInstant(now);
   const sourceNames = attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)
     .join(", ");
-  const freshness = getAttributionFreshness(attribution, now);
+  const freshness = getAttributionFreshnessAtReferenceInstant(
+    attribution,
+    referenceInstant
+  );
   return (
     <p className="text-sm text-slate-600">
       {sourceLabel}: {sourceNames} · Published{" "}

@@ -10,11 +10,13 @@ import {
   freshnessLabel,
 } from "../../components/stories/story-labels";
 import {
-  getAttributionFreshness,
+  getAttributionFreshnessAtReferenceInstant,
+  resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
   type ImpactRecord,
   type ImpactVerificationStatus,
+  type ReferenceInstantInput,
 } from "../../domain";
 
 /**
@@ -71,9 +73,9 @@ export default function ImpactPage({
   now,
 }: {
   dataset?: DomainDataset;
-  now?: string;
+  now?: ReferenceInstantInput;
 }) {
-  const referenceNow = now ?? dataset.capturedAt;
+  const referenceNow = resolveReferenceInstant(now);
 
   const sourcesById = useMemo(
     () => new Map(dataset.sources.map((s) => [s.id, s])),
@@ -105,7 +107,10 @@ export default function ImpactPage({
     const crisis = record.crisisId
       ? crisesById.get(record.crisisId)
       : undefined;
-    const freshness = getAttributionFreshness(record.attribution, referenceNow);
+    const freshness = getAttributionFreshnessAtReferenceInstant(
+      record.attribution,
+      referenceNow
+    );
     const isStale = freshness === "stale";
     const categoryLabel = IMPACT_CATEGORY_LABELS[record.category];
     const unitLabel = record.result.unit ?? "unit not recorded";

@@ -1,9 +1,11 @@
 import {
-  computeFreshness,
+  computeFreshnessAtReferenceInstant,
   getCurrentTrustAssessment,
   getTrustClassification,
-  isTrustAssessmentExpired,
-  isTrustedDonationOrganization,
+  isTrustAssessmentExpiredAtReferenceInstant,
+  isTrustedDonationOrganizationAtReferenceInstant,
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
 } from "../../domain";
 import type {
   FreshnessStatus,
@@ -54,13 +56,17 @@ export function assessOpportunityAccess({
   >;
   organization: Organization | undefined;
   assessments: readonly TrustAssessment[];
-  now: Date;
+  now?: ReferenceInstantInput;
 }): OpportunityAccess {
+  const referenceInstant = resolveReferenceInstant(now);
   const reasons: string[] = [];
-  const freshness = computeFreshness(opportunity.lastCheckedAt, now);
+  const freshness = computeFreshnessAtReferenceInstant(
+    opportunity.lastCheckedAt,
+    referenceInstant
+  );
   const closingPassed =
     opportunity.closingAt !== null &&
-    Date.parse(opportunity.closingAt) < now.getTime();
+    Date.parse(opportunity.closingAt) < referenceInstant.getTime();
 
   let trustClassification: TrustClassification | null = null;
   let trustExpired = false;
@@ -70,13 +76,21 @@ export function assessOpportunityAccess({
   } else {
     trustClassification = getTrustClassification(organization, assessments);
     const current = getCurrentTrustAssessment(organization, assessments);
-    trustExpired = current !== null && isTrustAssessmentExpired(current, now);
+    trustExpired =
+      current !== null &&
+      isTrustAssessmentExpiredAtReferenceInstant(current, referenceInstant);
     if (organization.publicationStatus !== "published") {
       reasons.push(
         "Responsible organization is not published in this dataset."
       );
     }
-    if (!isTrustedDonationOrganization(organization, assessments, now)) {
+    if (
+      !isTrustedDonationOrganizationAtReferenceInstant(
+        organization,
+        assessments,
+        referenceInstant
+      )
+    ) {
       if (trustExpired) {
         reasons.push(
           `Organization trust assessment expired${

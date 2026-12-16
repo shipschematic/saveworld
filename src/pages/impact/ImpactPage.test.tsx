@@ -12,7 +12,10 @@ function renderImpact(dataset: DomainDataset = sampleDataset) {
   return render(
     <MemoryRouter initialEntries={["/impact"]}>
       <Routes>
-        <Route path="/impact" element={<ImpactPage dataset={dataset} />} />
+        <Route
+          path="/impact"
+          element={<ImpactPage dataset={dataset} now={dataset.capturedAt} />}
+        />
       </Routes>
     </MemoryRouter>
   );

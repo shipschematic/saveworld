@@ -15,12 +15,14 @@ import {
   relationshipStatusLabel,
 } from "../../components/organizations/organization-labels";
 import {
-  computeFreshness,
+  computeFreshnessAtReferenceInstant,
   getCurrentTrustAssessment,
-  isEligibleDonationDestination,
-  isTrustAssessmentExpired,
-  isTrustedDonationOrganization,
+  isEligibleDonationDestinationAtReferenceInstant,
+  isTrustAssessmentExpiredAtReferenceInstant,
+  isTrustedDonationOrganizationAtReferenceInstant,
+  resolveReferenceInstant,
   sampleDataset,
+  type ReferenceInstantInput,
 } from "../../domain";
 import type {
   DomainDataset,
@@ -107,11 +109,12 @@ function DefinitionList({ items }: { items: Array<[string, string]> }) {
 
 export default function OrganizationProfilePage({
   dataset = sampleDataset,
-  now = new Date(),
+  now,
 }: {
   dataset?: DomainDataset;
-  now?: Date;
+  now?: ReferenceInstantInput;
 }) {
+  const referenceInstant = resolveReferenceInstant(now);
   const { slug } = useParams();
   const organization: Organization | undefined = dataset.organizations.find(
     (o) => o.slug === slug && o.publicationStatus === "published"
@@ -140,11 +143,12 @@ export default function OrganizationProfilePage({
   const org = organization;
   const assessment = getCurrentTrustAssessment(org, dataset.trustAssessments);
   const expired =
-    assessment !== null && isTrustAssessmentExpired(assessment, now);
-  const trusted = isTrustedDonationOrganization(
+    assessment !== null &&
+    isTrustAssessmentExpiredAtReferenceInstant(assessment, referenceInstant);
+  const trusted = isTrustedDonationOrganizationAtReferenceInstant(
     org,
     dataset.trustAssessments,
-    now
+    referenceInstant
   );
 
   const relationships = dataset.organizationCrisisRelationships
@@ -164,7 +168,12 @@ export default function OrganizationProfilePage({
     (a) => a.organizationId === org.id
   );
   const eligibleAppeals = appeals.filter((a) =>
-    isEligibleDonationDestination(org, dataset.trustAssessments, a, now)
+    isEligibleDonationDestinationAtReferenceInstant(
+      org,
+      dataset.trustAssessments,
+      a,
+      referenceInstant
+    )
   );
   const hasOpportunities = dataset.opportunities.some(
     (o) => o.organizationId === org.id
@@ -199,7 +208,7 @@ export default function OrganizationProfilePage({
             {organizationTypeLabel(org.organizationType)}
           </p>
           <div className="mt-2">
-            <TrustBadge assessment={assessment} now={now} />
+            <TrustBadge assessment={assessment} now={referenceInstant} />
           </div>
         </div>
       </div>
@@ -248,7 +257,10 @@ export default function OrganizationProfilePage({
                 ["Reviewer", assessment.reviewer],
                 [
                   "Record freshness",
-                  computeFreshness(assessment.attribution.reviewedAt, now),
+                  computeFreshnessAtReferenceInstant(
+                    assessment.attribution.reviewedAt,
+                    referenceInstant
+                  ),
                 ],
               ]}
             />
@@ -486,11 +498,11 @@ export default function OrganizationProfilePage({
         ) : (
           <ul className="mt-4 space-y-4">
             {appeals.map((appeal) => {
-              const eligible = isEligibleDonationDestination(
+              const eligible = isEligibleDonationDestinationAtReferenceInstant(
                 org,
                 dataset.trustAssessments,
                 appeal,
-                now
+                referenceInstant
               );
               const crisis = appeal.crisisId
                 ? dataset.crises.find((c) => c.id === appeal.crisisId)

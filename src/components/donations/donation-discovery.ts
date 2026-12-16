@@ -2,7 +2,9 @@ import {
   APPEAL_TYPES,
   getCurrentTrustAssessment,
   getTrustClassification,
-  isEligibleDonationDestination,
+  isEligibleDonationDestinationAtReferenceInstant,
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
 } from "../../domain";
 import type {
   AppealType,
@@ -55,8 +57,9 @@ export function createDefaultDonationFilters(): DonationDiscoveryFilters {
 
 export function getEligibleDonationAppealEntries(
   dataset: DomainDataset,
-  now: Date
+  now?: ReferenceInstantInput
 ): DonationAppealEntry[] {
+  const referenceInstant = resolveReferenceInstant(now);
   const organizationsById = new Map(
     dataset.organizations.map((organization) => [organization.id, organization])
   );
@@ -69,11 +72,11 @@ export function getEligibleDonationAppealEntries(
     const organization = organizationsById.get(appeal.organizationId);
     if (organization === undefined) continue;
     if (
-      !isEligibleDonationDestination(
+      !isEligibleDonationDestinationAtReferenceInstant(
         organization,
         dataset.trustAssessments,
         appeal,
-        now
+        referenceInstant
       )
     ) {
       continue;

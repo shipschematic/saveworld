@@ -1,4 +1,8 @@
-import { isTrustAssessmentExpired } from "../../domain";
+import {
+  isTrustAssessmentExpiredAtReferenceInstant,
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
+} from "../../domain";
 import type { TrustAssessment } from "../../domain";
 
 const BADGE_STYLES: Record<string, string> = {
@@ -16,11 +20,12 @@ const BADGE_STYLES: Record<string, string> = {
  */
 export default function TrustBadge({
   assessment,
-  now = new Date(),
+  now,
 }: {
   assessment: TrustAssessment | null;
-  now?: Date;
+  now?: ReferenceInstantInput;
 }) {
+  const referenceInstant = resolveReferenceInstant(now);
   if (assessment === null) {
     return (
       <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -36,7 +41,10 @@ export default function TrustBadge({
     );
   }
 
-  const expired = isTrustAssessmentExpired(assessment, now);
+  const expired = isTrustAssessmentExpiredAtReferenceInstant(
+    assessment,
+    referenceInstant
+  );
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span

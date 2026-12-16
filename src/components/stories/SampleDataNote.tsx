@@ -15,8 +15,7 @@ export default function SampleDataNote({
     >
       {dataset.label} This is sample data captured{" "}
       {formatDate(dataset.capturedAt)} — not live crisis information. Freshness
-      is shown as of that capture date; verify current status at each named
-      source.
+      is shown as of today; verify current status at each named source.
     </p>
   );
 }
