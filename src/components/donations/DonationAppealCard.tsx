@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   resolveReferenceInstant,
   type ReferenceInstantInput,
 } from "../../domain";
@@ -68,7 +68,7 @@ export default function DonationAppealCard({
   const sourceNames = appeal.attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)
     .join(", ");
-  const freshness = getAttributionFreshnessAtReferenceInstant(
+  const freshness = getAttributionFreshness(
     appeal.attribution,
     referenceInstant
   );

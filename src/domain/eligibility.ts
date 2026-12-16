@@ -1,5 +1,9 @@
 import type { DonationAppeal, Organization, TrustAssessment } from "./schemas";
 import type { TrustClassification } from "./enums";
+import {
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
+} from "./reference-instant";
 
 /**
  * Trust eligibility (spec §4.9).
@@ -13,10 +17,13 @@ import type { TrustClassification } from "./enums";
 
 export function isTrustAssessmentExpired(
   assessment: TrustAssessment,
-  now: Date = new Date()
+  now?: ReferenceInstantInput
 ): boolean {
   if (assessment.reviewExpiresAt === null) return false;
-  return Date.parse(assessment.reviewExpiresAt) < now.getTime();
+  return (
+    Date.parse(assessment.reviewExpiresAt) <
+    resolveReferenceInstant(now).getTime()
+  );
 }
 
 /** The most recently assessed trust record for an organization, if any. */
@@ -54,7 +61,7 @@ export function getTrustClassification(
 export function isTrustedDonationOrganization(
   organization: Pick<Organization, "id">,
   assessments: readonly TrustAssessment[],
-  now: Date = new Date()
+  now?: ReferenceInstantInput
 ): boolean {
   const current = getCurrentTrustAssessment(organization, assessments);
   if (current === null) return false;
@@ -77,7 +84,7 @@ export function isEligibleDonationDestination(
   organization: Pick<Organization, "id">,
   assessments: readonly TrustAssessment[],
   appeal: DonationAppeal,
-  now: Date = new Date()
+  now?: ReferenceInstantInput
 ): boolean {
   if (appeal.organizationId !== organization.id) return false;
   if (appeal.status !== "active") return false;

@@ -1,5 +1,5 @@
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   resolveReferenceInstant,
   type ReferenceInstantInput,
 } from "../../domain";
@@ -27,10 +27,7 @@ export default function AttributionLine({
   const sourceNames = attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)
     .join(", ");
-  const freshness = getAttributionFreshnessAtReferenceInstant(
-    attribution,
-    referenceInstant
-  );
+  const freshness = getAttributionFreshness(attribution, referenceInstant);
   return (
     <p className="text-sm text-slate-600">
       {sourceLabel}: {sourceNames} · Published{" "}

@@ -1,5 +1,5 @@
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   type Crisis,
   type ReferenceInstantInput,
 } from "../../domain/index";
@@ -33,10 +33,7 @@ export default function CrisisList({
       {crises.map((crisis) => {
         const category = CATEGORY_MARKER_ENCODING[crisis.category];
         const statusCue = STATUS_MARKER_CUES[crisis.status];
-        const freshness = getAttributionFreshnessAtReferenceInstant(
-          crisis.attribution,
-          now
-        );
+        const freshness = getAttributionFreshness(crisis.attribution, now);
         const isSelected = crisis.id === selectedCrisisId;
         return (
           <li key={crisis.id}>

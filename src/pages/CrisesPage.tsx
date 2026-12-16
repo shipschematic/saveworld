@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   resolveReferenceInstant,
   resolveSelectedCrisis,
   sampleDataset,
@@ -146,10 +146,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
   ].filter((name): name is string => name !== null);
 
   const selectedFreshness = selectedCrisis
-    ? getAttributionFreshnessAtReferenceInstant(
-        selectedCrisis.attribution,
-        nowValue
-      )
+    ? getAttributionFreshness(selectedCrisis.attribution, nowValue)
     : null;
 
   return (

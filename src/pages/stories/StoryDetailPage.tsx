@@ -10,7 +10,7 @@ import {
   freshnessLabel,
 } from "../../components/stories/story-labels";
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
@@ -88,10 +88,7 @@ export default function StoryDetailPage({
     );
   }
 
-  const freshness = getAttributionFreshnessAtReferenceInstant(
-    story.attribution,
-    referenceNow
-  );
+  const freshness = getAttributionFreshness(story.attribution, referenceNow);
   const isStale = freshness === "stale";
   const crisis = story.crisisId ? crisesById.get(story.crisisId) : undefined;
   const organizations = story.organizationIds

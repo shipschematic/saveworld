@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   resolveReferenceInstant,
   sampleDataset,
 } from "../domain";
@@ -105,10 +105,7 @@ function freshnessInfo(
   attribution: Attribution,
   referenceNow: Date
 ): { line: string; stale: string | null } {
-  const status = getAttributionFreshnessAtReferenceInstant(
-    attribution,
-    referenceNow
-  );
+  const status = getAttributionFreshness(attribution, referenceNow);
   const line = attribution.reviewedAt
     ? freshnessText(status, attribution.reviewedAt)
     : "Last reviewed date unknown · Freshness unknown";

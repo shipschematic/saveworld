@@ -1,6 +1,6 @@
 import {
   assessOpportunityGap,
-  isTrustedDonationOrganizationAtReferenceInstant,
+  isTrustedDonationOrganization,
   resolveReferenceInstant,
   type ReferenceInstantInput,
   type Crisis,
@@ -93,7 +93,7 @@ export function buildNeedGapViews(
       if (appeal.crisisId !== need.crisisId) return false;
       const organization = organizationsById.get(appeal.organizationId);
       if (!organization) return false;
-      return isTrustedDonationOrganizationAtReferenceInstant(
+      return isTrustedDonationOrganization(
         organization,
         dataset.trustAssessments,
         referenceInstant

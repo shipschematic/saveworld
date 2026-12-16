@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { sampleDataset } from "./seed-data";
 import { validateDataset } from "./validate-dataset";
 import { domainDatasetSchema } from "./schemas";
@@ -9,7 +9,9 @@ import {
 } from "./eligibility";
 import { assessOpportunityGap } from "./opportunity-gap";
 
-const capturedAt = new Date(sampleDataset.capturedAt);
+// Explicit fixed reference instant injected by tests (#22 contract):
+// never derived from the dataset capture instant, which is provenance only.
+const FIXED_REFERENCE_INSTANT = new Date("2026-06-15T12:00:00.000Z");
 
 describe("seed dataset contract", () => {
   it("parses against the domain schema and is labelled as sample data", () => {
@@ -19,7 +21,7 @@ describe("seed dataset contract", () => {
   });
 
   it("has no cross-reference or integrity issues", () => {
-    expect(validateDataset(sampleDataset)).toEqual([]);
+    expect(validateDataset(sampleDataset, FIXED_REFERENCE_INSTANT)).toEqual([]);
   });
 
   it("covers crises, organizations, needs, appeals, opportunities, sources, evidence, impact and stories", () => {
@@ -63,9 +65,9 @@ describe("seed dataset contract", () => {
     }
   });
 
-  it("freshness is derivable at capture time and includes a stale record", () => {
+  it("freshness is derivable at a fixed reference instant and includes a stale record", () => {
     const statuses = sampleDataset.crises.map((crisis) =>
-      computeFreshness(crisis.attribution.reviewedAt, capturedAt)
+      computeFreshness(crisis.attribution.reviewedAt, FIXED_REFERENCE_INSTANT)
     );
     expect(statuses).toContain("current");
     expect(statuses).toContain("stale");
@@ -97,7 +99,7 @@ describe("seed dataset contract", () => {
           isTrustedDonationOrganization(
             org,
             sampleDataset.trustAssessments,
-            capturedAt
+            FIXED_REFERENCE_INSTANT
           )
         ).toBe(true);
         expect(
@@ -105,7 +107,7 @@ describe("seed dataset contract", () => {
             org,
             sampleDataset.trustAssessments,
             appeal,
-            capturedAt
+            FIXED_REFERENCE_INSTANT
           )
         ).toBe(true);
       }
@@ -127,7 +129,7 @@ describe("seed dataset contract", () => {
           isTrustedDonationOrganization(
             org,
             sampleDataset.trustAssessments,
-            capturedAt
+            FIXED_REFERENCE_INSTANT
           )
         ).toBe(false);
       }
@@ -159,7 +161,7 @@ describe("validateDataset detects broken references", () => {
       id: "need-broken",
       crisisId: "crisis-does-not-exist",
     });
-    const issues = validateDataset(broken);
+    const issues = validateDataset(broken, FIXED_REFERENCE_INSTANT);
     expect(issues.length).toBeGreaterThan(0);
     expect(
       issues.some((i) => i.message.includes("crisis-does-not-exist"))
@@ -169,7 +171,7 @@ describe("validateDataset detects broken references", () => {
   it("reports duplicate ids", () => {
     const broken = structuredClone(sampleDataset) as typeof sampleDataset;
     broken.crises.push({ ...broken.crises[0] });
-    const issues = validateDataset(broken);
+    const issues = validateDataset(broken, FIXED_REFERENCE_INSTANT);
     expect(issues.some((i) => i.code === "duplicate-id")).toBe(true);
   });
 
@@ -189,5 +191,40 @@ describe("validateDataset detects broken references", () => {
         expect(evidence?.relatedEntityId).toBe(assessment.organizationId);
       }
     }
+  });
+});
+
+describe("validateDataset reference instant (contract #22)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function expiringAfterCapture() {
+    const dataset = structuredClone(sampleDataset) as typeof sampleDataset;
+    // Expires after the dataset capture instant (2026-06-15) but before
+    // the fake real clock (2026-12-16): trusted at capture, expired now.
+    for (const assessment of dataset.trustAssessments) {
+      assessment.reviewExpiresAt = "2026-07-01T00:00:00.000Z";
+    }
+    return dataset;
+  }
+
+  it("omitted instant uses the real clock, not the capture instant", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
+    const issues = validateDataset(expiringAfterCapture());
+    expect(
+      issues.some((i) => i.code === "active-appeal-untrusted-organization")
+    ).toBe(true);
+  });
+
+  it("injected instant before expiry reports no untrusted active appeal", () => {
+    const issues = validateDataset(
+      expiringAfterCapture(),
+      "2026-06-15T12:00:00.000Z"
+    );
+    expect(
+      issues.some((i) => i.code === "active-appeal-untrusted-organization")
+    ).toBe(false);
   });
 });

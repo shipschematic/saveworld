@@ -1,6 +1,10 @@
 import type { DomainDataset } from "./schemas";
 import { isTrustedDonationOrganization } from "./eligibility";
 import type { RelatedEntityType } from "./enums";
+import {
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
+} from "./reference-instant";
 
 /**
  * Cross-reference integrity for a whole dataset (spec §4.6).
@@ -43,10 +47,15 @@ const RELATED_COLLECTIONS: Record<
 };
 
 export function validateDataset(
-  dataset: DomainDataset
+  dataset: DomainDataset,
+  now?: ReferenceInstantInput
 ): DatasetValidationIssue[] {
   const issues: DatasetValidationIssue[] = [];
+  // Capture instant is provenance only: it bounds reviewedAt values.
+  // Trust expiry is judged at the reference instant (real clock when
+  // omitted), never at the capture instant.
   const capturedAt = new Date(dataset.capturedAt);
+  const referenceInstant = resolveReferenceInstant(now);
 
   const collections: Record<string, readonly { id: string }[]> = {
     crises: dataset.crises,
@@ -252,7 +261,7 @@ export function validateDataset(
         !isTrustedDonationOrganization(
           org,
           dataset.trustAssessments,
-          capturedAt
+          referenceInstant
         )
       ) {
         issues.push({

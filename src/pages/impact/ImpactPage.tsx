@@ -10,7 +10,7 @@ import {
   freshnessLabel,
 } from "../../components/stories/story-labels";
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
@@ -107,10 +107,7 @@ export default function ImpactPage({
     const crisis = record.crisisId
       ? crisesById.get(record.crisisId)
       : undefined;
-    const freshness = getAttributionFreshnessAtReferenceInstant(
-      record.attribution,
-      referenceNow
-    );
+    const freshness = getAttributionFreshness(record.attribution, referenceNow);
     const isStale = freshness === "stale";
     const categoryLabel = IMPACT_CATEGORY_LABELS[record.category];
     const unitLabel = record.result.unit ?? "unit not recorded";

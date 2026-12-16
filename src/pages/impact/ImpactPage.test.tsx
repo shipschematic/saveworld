@@ -14,7 +14,9 @@ function renderImpact(dataset: DomainDataset = sampleDataset) {
       <Routes>
         <Route
           path="/impact"
-          element={<ImpactPage dataset={dataset} now={dataset.capturedAt} />}
+          element={
+            <ImpactPage dataset={dataset} now="2026-06-15T12:00:00.000Z" />
+          }
         />
       </Routes>
     </MemoryRouter>

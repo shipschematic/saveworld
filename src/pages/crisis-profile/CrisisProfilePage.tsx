@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { assessOpportunityAccess } from "../../components/opportunities/opportunity-access";
 import {
   assessOpportunityGap,
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   getTrustClassification,
   isEligibleDonationDestination,
   isTrustedDonationOrganization,
@@ -94,7 +94,7 @@ function AttributionLine({
   const sourceNames = attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)
     .join(", ");
-  const freshness = getAttributionFreshnessAtReferenceInstant(attribution, now);
+  const freshness = getAttributionFreshness(attribution, now);
   return (
     <p className="text-sm text-slate-600">
       Source: {sourceNames} · Published {formatDate(attribution.publishedAt)} ·
@@ -200,10 +200,7 @@ export default function CrisisProfilePage({
     );
   }
 
-  const freshness = getAttributionFreshnessAtReferenceInstant(
-    crisis.attribution,
-    referenceNow
-  );
+  const freshness = getAttributionFreshness(crisis.attribution, referenceNow);
   const isStale = freshness === "stale";
 
   const crisisNeeds = dataset.needs.filter((n) => n.crisisId === crisis.id);

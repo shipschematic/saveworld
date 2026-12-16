@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getCurrentTrustAssessment,
   isEligibleDonationDestination,
+  isTrustAssessmentExpired,
   isTrustedDonationOrganization,
 } from "./eligibility";
 import type { DonationAppeal, Organization, TrustAssessment } from "./schemas";
@@ -159,5 +160,41 @@ describe("donation destination eligibility", () => {
         NOW
       )
     ).toBe(false);
+  });
+});
+
+describe("reference instant input (contract #22)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("accepts an ISO string reference instant", () => {
+    const expiring = assessment({
+      reviewExpiresAt: "2026-02-01T00:00:00.000Z",
+    });
+    expect(isTrustAssessmentExpired(expiring, "2026-01-15T00:00:00.000Z")).toBe(
+      false
+    );
+    expect(isTrustAssessmentExpired(expiring, "2026-06-15T00:00:00.000Z")).toBe(
+      true
+    );
+    expect(
+      isTrustedDonationOrganization(org, [expiring], "2026-01-15T00:00:00.000Z")
+    ).toBe(true);
+    expect(
+      isTrustedDonationOrganization(org, [expiring], "2026-06-15T00:00:00.000Z")
+    ).toBe(false);
+  });
+
+  it("omitted reference instant uses the real clock", () => {
+    const expiring = assessment({
+      reviewExpiresAt: "2026-02-01T00:00:00.000Z",
+    });
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-15T00:00:00.000Z"));
+    expect(isTrustedDonationOrganization(org, [expiring])).toBe(true);
+    vi.setSystemTime(new Date("2026-06-15T00:00:00.000Z"));
+    expect(isTrustedDonationOrganization(org, [expiring])).toBe(false);
+    expect(isTrustAssessmentExpired(expiring)).toBe(true);
   });
 });

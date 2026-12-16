@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import {
-  computeFreshnessAtReferenceInstant,
+  computeFreshness,
   resolveReferenceInstant,
   sampleDataset,
   type ReferenceInstantInput,
@@ -80,8 +80,7 @@ function SourceCard({
         Attribution for this registry entry — published{" "}
         {formatDate(a.publishedAt)}; retrieved {formatDate(a.retrievedAt)}; last
         reviewed {formatDate(a.reviewedAt)}; confidence {a.confidence};
-        freshness:{" "}
-        {computeFreshnessAtReferenceInstant(a.reviewedAt, referenceInstant)}.
+        freshness: {computeFreshness(a.reviewedAt, referenceInstant)}.
         Attribution source IDs: {a.sourceIds.join(", ")}.
       </p>
     </li>

@@ -11,7 +11,7 @@ function renderStory(slug: string, dataset: DomainDataset = sampleDataset) {
         <Route
           path="/stories/:slug"
           element={
-            <StoryDetailPage dataset={dataset} now={dataset.capturedAt} />
+            <StoryDetailPage dataset={dataset} now="2026-06-15T12:00:00.000Z" />
           }
         />
       </Routes>

@@ -22,6 +22,10 @@ import {
   getCurrentTrustAssessment,
   isTrustAssessmentExpired,
 } from "./eligibility";
+import {
+  resolveReferenceInstant,
+  type ReferenceInstantInput,
+} from "./reference-instant";
 
 /**
  * Shared filter + selected-crisis model (spec §4.3).
@@ -303,8 +307,9 @@ export function applyOrganizationFilters<T extends OrganizationFilterable>(
   organizations: readonly T[],
   filters: OrganizationFilters,
   assessments?: readonly TrustAssessment[],
-  now: Date = new Date()
+  now?: ReferenceInstantInput
 ): T[] {
+  const referenceInstant = resolveReferenceInstant(now);
   return organizations.filter((org) => {
     if (org.publicationStatus !== "published") return false;
     if (
@@ -330,7 +335,10 @@ export function applyOrganizationFilters<T extends OrganizationFilterable>(
       // so the directory never presents expired trust as current.
       if (assessments === undefined) return false;
       const current = getCurrentTrustAssessment(org, assessments);
-      if (current === null || isTrustAssessmentExpired(current, now)) {
+      if (
+        current === null ||
+        isTrustAssessmentExpired(current, referenceInstant)
+      ) {
         return false;
       }
       if (!filters.trustClassifications.includes(current.classification)) {

@@ -2,7 +2,7 @@ import {
   APPEAL_TYPES,
   getCurrentTrustAssessment,
   getTrustClassification,
-  isEligibleDonationDestinationAtReferenceInstant,
+  isEligibleDonationDestination,
   resolveReferenceInstant,
   type ReferenceInstantInput,
 } from "../../domain";
@@ -72,7 +72,7 @@ export function getEligibleDonationAppealEntries(
     const organization = organizationsById.get(appeal.organizationId);
     if (organization === undefined) continue;
     if (
-      !isEligibleDonationDestinationAtReferenceInstant(
+      !isEligibleDonationDestination(
         organization,
         dataset.trustAssessments,
         appeal,

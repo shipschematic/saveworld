@@ -9,15 +9,7 @@ import {
   isTrustAssessmentExpired,
   isTrustedDonationOrganization,
 } from "./eligibility";
-import {
-  computeFreshnessAtReferenceInstant,
-  getAttributionFreshnessAtReferenceInstant,
-  isEligibleDonationDestinationAtReferenceInstant,
-  isStaleAtReferenceInstant,
-  isTrustAssessmentExpiredAtReferenceInstant,
-  isTrustedDonationOrganizationAtReferenceInstant,
-  resolveReferenceInstant,
-} from "./reference-instant";
+import { resolveReferenceInstant } from "./reference-instant";
 import type {
   Attribution,
   DonationAppeal,
@@ -109,111 +101,62 @@ describe("resolveReferenceInstant", () => {
 describe("freshness at the reference instant", () => {
   // Boundaries are the existing 30/90-day thresholds from freshness.ts:
   // <=30 days current, 31-90 aging, >90 stale. No new threshold is introduced.
-  it("matches current freshness outcomes at fixed instants", () => {
-    expect(
-      computeFreshnessAtReferenceInstant("2026-11-16T00:00:00Z", NOW)
-    ).toBe("current");
-    expect(
-      computeFreshnessAtReferenceInstant("2026-03-01T00:00:00Z", NOW_DATE)
-    ).toBe("stale");
-    expect(
-      computeFreshnessAtReferenceInstant("2026-11-16T00:00:00Z", NOW)
-    ).toBe(computeFreshness("2026-11-16T00:00:00Z", NOW));
+  it("classifies current and stale freshness at fixed instants", () => {
+    expect(computeFreshness("2026-11-16T00:00:00Z", NOW)).toBe("current");
+    expect(computeFreshness("2026-03-01T00:00:00Z", NOW_DATE)).toBe("stale");
   });
 
-  it("matches ageing and stale outcomes at the 30/90-day boundaries", () => {
-    expect(
-      computeFreshnessAtReferenceInstant("2026-11-15T00:00:00Z", NOW)
-    ).toBe("aging");
-    expect(
-      computeFreshnessAtReferenceInstant("2026-09-17T00:00:00Z", NOW)
-    ).toBe("aging");
-    expect(
-      computeFreshnessAtReferenceInstant("2026-09-16T00:00:00Z", NOW)
-    ).toBe("stale");
-    expect(isStaleAtReferenceInstant("2026-09-16T00:00:00Z", NOW)).toBe(true);
-    expect(isStaleAtReferenceInstant("2026-09-17T00:00:00Z", NOW)).toBe(false);
-    expect(isStaleAtReferenceInstant("2026-09-16T00:00:00Z", NOW)).toBe(
-      isStale("2026-09-16T00:00:00Z", NOW)
-    );
+  it("classifies ageing and stale outcomes at the 30/90-day boundaries", () => {
+    expect(computeFreshness("2026-11-15T00:00:00Z", NOW)).toBe("aging");
+    expect(computeFreshness("2026-09-17T00:00:00Z", NOW)).toBe("aging");
+    expect(computeFreshness("2026-09-16T00:00:00Z", NOW)).toBe("stale");
+    expect(isStale("2026-09-16T00:00:00Z", NOW)).toBe(true);
+    expect(isStale("2026-09-17T00:00:00Z", NOW)).toBe(false);
   });
 
   it("keeps missing or invalid review dates unknown", () => {
-    expect(computeFreshnessAtReferenceInstant(null, NOW)).toBe("unknown");
-    expect(computeFreshnessAtReferenceInstant(undefined, NOW)).toBe("unknown");
-    expect(computeFreshnessAtReferenceInstant("not-a-date", NOW)).toBe(
-      "unknown"
-    );
-    expect(
-      computeFreshnessAtReferenceInstant("2026-11-16T00:00:00Z", "bad")
-    ).toBe("unknown");
+    expect(computeFreshness(null, NOW)).toBe("unknown");
+    expect(computeFreshness(undefined, NOW)).toBe("unknown");
+    expect(computeFreshness("not-a-date", NOW)).toBe("unknown");
+    expect(computeFreshness("2026-11-16T00:00:00Z", "bad")).toBe("unknown");
   });
 
   it("classifies attribution freshness at the reference instant", () => {
     expect(
-      getAttributionFreshnessAtReferenceInstant(
-        attribution("2026-11-20T00:00:00Z"),
-        NOW
-      )
+      getAttributionFreshness(attribution("2026-11-20T00:00:00Z"), NOW)
     ).toBe("current");
     expect(
-      getAttributionFreshnessAtReferenceInstant(
-        attribution("2025-03-01T00:00:00Z"),
-        NOW
-      )
+      getAttributionFreshness(attribution("2025-03-01T00:00:00Z"), NOW)
     ).toBe("stale");
-    expect(
-      getAttributionFreshnessAtReferenceInstant(
-        attribution("2026-11-20T00:00:00Z"),
-        NOW
-      )
-    ).toBe(getAttributionFreshness(attribution("2026-11-20T00:00:00Z"), NOW));
   });
 
   it("defaults to the real current instant in production", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(NOW));
-    expect(computeFreshnessAtReferenceInstant("2026-11-16T00:00:00Z")).toBe(
-      "current"
-    );
-    expect(computeFreshnessAtReferenceInstant("2026-09-16T00:00:00Z")).toBe(
-      "stale"
-    );
+    expect(computeFreshness("2026-11-16T00:00:00Z")).toBe("current");
+    expect(computeFreshness("2026-09-16T00:00:00Z")).toBe("stale");
   });
 });
 
 describe("eligibility at the reference instant", () => {
-  it("matches trust expiry outcomes at fixed instants", () => {
+  it("classifies trust expiry at fixed instants", () => {
     const expired = assessment({
       reviewExpiresAt: "2026-02-01T00:00:00.000Z",
     });
     const current = assessment({
       reviewExpiresAt: "2027-01-01T00:00:00.000Z",
     });
-    expect(isTrustAssessmentExpiredAtReferenceInstant(expired, NOW_DATE)).toBe(
-      true
-    );
-    expect(isTrustAssessmentExpiredAtReferenceInstant(current, NOW_DATE)).toBe(
-      false
-    );
-    expect(
-      isTrustAssessmentExpiredAtReferenceInstant(assessment(), NOW_DATE)
-    ).toBe(false);
-    expect(isTrustAssessmentExpiredAtReferenceInstant(expired, NOW_DATE)).toBe(
-      isTrustAssessmentExpired(expired, NOW_DATE)
-    );
+    expect(isTrustAssessmentExpired(expired, NOW_DATE)).toBe(true);
+    expect(isTrustAssessmentExpired(current, NOW_DATE)).toBe(false);
+    expect(isTrustAssessmentExpired(assessment(), NOW_DATE)).toBe(false);
   });
 
-  it("matches trusted-donation-organization outcomes at fixed instants", () => {
+  it("classifies trusted-donation-organization at fixed instants", () => {
+    expect(isTrustedDonationOrganization(org, [assessment()], NOW_DATE)).toBe(
+      true
+    );
     expect(
-      isTrustedDonationOrganizationAtReferenceInstant(
-        org,
-        [assessment()],
-        NOW_DATE
-      )
-    ).toBe(true);
-    expect(
-      isTrustedDonationOrganizationAtReferenceInstant(
+      isTrustedDonationOrganization(
         org,
         [
           assessment({
@@ -224,7 +167,7 @@ describe("eligibility at the reference instant", () => {
       )
     ).toBe(false);
     expect(
-      isTrustedDonationOrganizationAtReferenceInstant(
+      isTrustedDonationOrganization(
         org,
         [
           assessment({
@@ -234,26 +177,14 @@ describe("eligibility at the reference instant", () => {
         "2026-06-15T12:00:00.000Z"
       )
     ).toBe(false);
-    expect(
-      isTrustedDonationOrganizationAtReferenceInstant(
-        org,
-        [assessment()],
-        NOW_DATE
-      )
-    ).toBe(isTrustedDonationOrganization(org, [assessment()], NOW_DATE));
   });
 
-  it("matches eligible-donation-destination outcomes at fixed instants", () => {
+  it("classifies eligible-donation-destination at fixed instants", () => {
     expect(
-      isEligibleDonationDestinationAtReferenceInstant(
-        org,
-        [assessment()],
-        appeal,
-        NOW_DATE
-      )
+      isEligibleDonationDestination(org, [assessment()], appeal, NOW_DATE)
     ).toBe(true);
     expect(
-      isEligibleDonationDestinationAtReferenceInstant(
+      isEligibleDonationDestination(
         org,
         [
           assessment({
@@ -264,26 +195,14 @@ describe("eligibility at the reference instant", () => {
         NOW_DATE
       )
     ).toBe(false);
-    expect(
-      isEligibleDonationDestinationAtReferenceInstant(
-        org,
-        [assessment()],
-        appeal,
-        NOW_DATE
-      )
-    ).toBe(
-      isEligibleDonationDestination(org, [assessment()], appeal, NOW_DATE)
-    );
   });
 
   it("defaults to the real current instant in production", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-15T12:00:00.000Z"));
+    expect(isTrustedDonationOrganization(org, [assessment()])).toBe(true);
     expect(
-      isTrustedDonationOrganizationAtReferenceInstant(org, [assessment()])
-    ).toBe(true);
-    expect(
-      isEligibleDonationDestinationAtReferenceInstant(
+      isEligibleDonationDestination(
         org,
         [
           assessment({

@@ -9,7 +9,7 @@ function renderProfile(
   path: string,
   dataset: DomainDataset = sampleDataset,
   state?: unknown,
-  now: string | null = dataset.capturedAt
+  now: string | null = "2026-06-15T12:00:00.000Z"
 ) {
   return render(
     <MemoryRouter

@@ -1,5 +1,5 @@
 import {
-  isTrustAssessmentExpiredAtReferenceInstant,
+  isTrustAssessmentExpired,
   resolveReferenceInstant,
   type ReferenceInstantInput,
 } from "../../domain";
@@ -41,10 +41,7 @@ export default function TrustBadge({
     );
   }
 
-  const expired = isTrustAssessmentExpiredAtReferenceInstant(
-    assessment,
-    referenceInstant
-  );
+  const expired = isTrustAssessmentExpired(assessment, referenceInstant);
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span

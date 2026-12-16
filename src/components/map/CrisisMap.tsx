@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { getAttributionFreshnessAtReferenceInstant } from "../../domain/index";
+import { getAttributionFreshness } from "../../domain/index";
 import type { Crisis, ReferenceInstantInput } from "../../domain/index";
 import {
   boundsForCrises,
@@ -202,8 +202,7 @@ export default function CrisisMap({
     for (const crisis of visibleCrises) {
       const selected = crisis.id === selectedCrisisId;
       const stale =
-        getAttributionFreshnessAtReferenceInstant(crisis.attribution, now) ===
-        "stale";
+        getAttributionFreshness(crisis.attribution, now) === "stale";
       const element = document.createElement("button");
       element.type = "button";
       element.setAttribute("aria-label", `Show ${crisis.name} on map`);

@@ -15,11 +15,11 @@ import {
   relationshipStatusLabel,
 } from "../../components/organizations/organization-labels";
 import {
-  computeFreshnessAtReferenceInstant,
+  computeFreshness,
   getCurrentTrustAssessment,
-  isEligibleDonationDestinationAtReferenceInstant,
-  isTrustAssessmentExpiredAtReferenceInstant,
-  isTrustedDonationOrganizationAtReferenceInstant,
+  isEligibleDonationDestination,
+  isTrustAssessmentExpired,
+  isTrustedDonationOrganization,
   resolveReferenceInstant,
   sampleDataset,
   type ReferenceInstantInput,
@@ -144,8 +144,8 @@ export default function OrganizationProfilePage({
   const assessment = getCurrentTrustAssessment(org, dataset.trustAssessments);
   const expired =
     assessment !== null &&
-    isTrustAssessmentExpiredAtReferenceInstant(assessment, referenceInstant);
-  const trusted = isTrustedDonationOrganizationAtReferenceInstant(
+    isTrustAssessmentExpired(assessment, referenceInstant);
+  const trusted = isTrustedDonationOrganization(
     org,
     dataset.trustAssessments,
     referenceInstant
@@ -168,7 +168,7 @@ export default function OrganizationProfilePage({
     (a) => a.organizationId === org.id
   );
   const eligibleAppeals = appeals.filter((a) =>
-    isEligibleDonationDestinationAtReferenceInstant(
+    isEligibleDonationDestination(
       org,
       dataset.trustAssessments,
       a,
@@ -257,7 +257,7 @@ export default function OrganizationProfilePage({
                 ["Reviewer", assessment.reviewer],
                 [
                   "Record freshness",
-                  computeFreshnessAtReferenceInstant(
+                  computeFreshness(
                     assessment.attribution.reviewedAt,
                     referenceInstant
                   ),
@@ -498,7 +498,7 @@ export default function OrganizationProfilePage({
         ) : (
           <ul className="mt-4 space-y-4">
             {appeals.map((appeal) => {
-              const eligible = isEligibleDonationDestinationAtReferenceInstant(
+              const eligible = isEligibleDonationDestination(
                 org,
                 dataset.trustAssessments,
                 appeal,

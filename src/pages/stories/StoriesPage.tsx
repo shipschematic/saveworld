@@ -9,7 +9,7 @@ import {
   freshnessLabel,
 } from "../../components/stories/story-labels";
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
@@ -105,7 +105,7 @@ export default function StoriesPage({
       ) : (
         <ul className="mt-8 space-y-6">
           {publishedStories.map((story) => {
-            const freshness = getAttributionFreshnessAtReferenceInstant(
+            const freshness = getAttributionFreshness(
               story.attribution,
               referenceNow
             );

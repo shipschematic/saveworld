@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { getAttributionFreshnessAtReferenceInstant } from "../../domain/index";
+import { getAttributionFreshness } from "../../domain/index";
 import type { Crisis, FreshnessStatus } from "../../domain/index";
 import {
   CATEGORY_LABELS,
@@ -59,10 +59,7 @@ export default function CrisisCard({
   hasOpenOpportunity,
   onToggleSelected,
 }: CrisisCardProps) {
-  const freshness = getAttributionFreshnessAtReferenceInstant(
-    crisis.attribution,
-    now
-  );
+  const freshness = getAttributionFreshness(crisis.attribution, now);
   const stale = freshness === "stale";
   return (
     <article

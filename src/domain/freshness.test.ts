@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   computeFreshness,
   getAttributionFreshness,
@@ -68,5 +68,39 @@ describe("getAttributionFreshness", () => {
         now
       )
     ).toBe("stale");
+  });
+});
+
+describe("omitted reference instant uses the real clock (contract #22)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("computeFreshness without now classifies against the current time", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
+    expect(computeFreshness("2026-11-20T00:00:00Z")).toBe("current");
+    expect(computeFreshness("2026-01-01T00:00:00Z")).toBe("stale");
+  });
+
+  it("isStale without now classifies against the current time", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
+    expect(isStale("2026-01-01T00:00:00Z")).toBe(true);
+    expect(isStale("2026-12-01T00:00:00Z")).toBe(false);
+  });
+
+  it("getAttributionFreshness without now classifies against the current time", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
+    expect(
+      getAttributionFreshness({
+        sourceIds: ["src-ocha"],
+        publishedAt: "2026-10-01T00:00:00Z",
+        retrievedAt: "2026-11-01T00:00:00Z",
+        reviewedAt: "2026-11-20T00:00:00Z",
+        confidence: "medium",
+      })
+    ).toBe("current");
   });
 });

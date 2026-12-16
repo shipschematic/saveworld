@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   type Crisis,
   type ReferenceInstantInput,
   type Source,
@@ -49,10 +49,7 @@ export default function CrisisPreview({
     );
   }
 
-  const freshness = getAttributionFreshnessAtReferenceInstant(
-    crisis.attribution,
-    now
-  );
+  const freshness = getAttributionFreshness(crisis.attribution, now);
   const category = CATEGORY_MARKER_ENCODING[crisis.category];
   const statusCue = STATUS_MARKER_CUES[crisis.status];
   const sources = crisis.attribution.sourceIds

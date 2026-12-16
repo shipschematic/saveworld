@@ -10,7 +10,9 @@ function renderStories(dataset: DomainDataset = sampleDataset) {
       <Routes>
         <Route
           path="/stories"
-          element={<StoriesPage dataset={dataset} now={dataset.capturedAt} />}
+          element={
+            <StoriesPage dataset={dataset} now="2026-06-15T12:00:00.000Z" />
+          }
         />
       </Routes>
     </MemoryRouter>

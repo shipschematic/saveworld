@@ -1,10 +1,12 @@
 import {
-  getAttributionFreshnessAtReferenceInstant,
-  isTrustAssessmentExpiredAtReferenceInstant,
   resolveReferenceInstant,
   type ReferenceInstantInput,
 } from "./reference-instant";
-import { getCurrentTrustAssessment } from "./eligibility";
+import { getAttributionFreshness } from "./freshness";
+import {
+  getCurrentTrustAssessment,
+  isTrustAssessmentExpired,
+} from "./eligibility";
 import type { FreshnessStatus, TrustClassification } from "./enums";
 import type { DomainDataset } from "./schemas";
 
@@ -204,10 +206,7 @@ export function searchDataset(
       title: crisis.name,
       summary: crisis.description,
       href: `/crises/${crisis.slug}`,
-      freshness: getAttributionFreshnessAtReferenceInstant(
-        crisis.attribution,
-        reference
-      ),
+      freshness: getAttributionFreshness(crisis.attribution, reference),
       reviewedAt: crisis.attribution.reviewedAt,
       trustAssessment: null,
       statusLabel: humanize(crisis.status),
@@ -235,20 +234,14 @@ export function searchDataset(
       title: org.name,
       summary: org.description,
       href: `/organizations/${org.slug}`,
-      freshness: getAttributionFreshnessAtReferenceInstant(
-        org.attribution,
-        reference
-      ),
+      freshness: getAttributionFreshness(org.attribution, reference),
       reviewedAt: org.attribution.reviewedAt,
       trustAssessment: assessment
         ? {
             classification: assessment.classification,
             assessedAt: assessment.assessedAt,
             reviewExpiresAt: assessment.reviewExpiresAt,
-            expired: isTrustAssessmentExpiredAtReferenceInstant(
-              assessment,
-              reference
-            ),
+            expired: isTrustAssessmentExpired(assessment, reference),
           }
         : {
             classification: null,
@@ -277,10 +270,7 @@ export function searchDataset(
       title: humanize(need.category) + " — " + crisis,
       summary: need.description,
       href: "/needs#" + need.id,
-      freshness: getAttributionFreshnessAtReferenceInstant(
-        need.attribution,
-        reference
-      ),
+      freshness: getAttributionFreshness(need.attribution, reference),
       reviewedAt: need.attribution.reviewedAt,
       trustAssessment: null,
       statusLabel: "Urgency: " + humanize(need.urgencyLevel),
@@ -316,10 +306,7 @@ export function searchDataset(
       title: opportunity.title,
       summary: opportunity.description,
       href: "/opportunities/" + opportunity.slug,
-      freshness: getAttributionFreshnessAtReferenceInstant(
-        opportunity.attribution,
-        reference
-      ),
+      freshness: getAttributionFreshness(opportunity.attribution, reference),
       reviewedAt: opportunity.attribution.reviewedAt,
       trustAssessment: null,
       statusLabel: humanize(opportunity.status) + " · " + org,
@@ -352,10 +339,7 @@ export function searchDataset(
       title: story.title,
       summary: story.summary,
       href: "/stories/" + story.slug,
-      freshness: getAttributionFreshnessAtReferenceInstant(
-        story.attribution,
-        reference
-      ),
+      freshness: getAttributionFreshness(story.attribution, reference),
       reviewedAt: story.attribution.reviewedAt,
       trustAssessment: null,
       statusLabel: humanize(story.category),
@@ -377,10 +361,7 @@ export function searchDataset(
       title: source.name,
       summary: source.description,
       href: "/sources#source-" + source.id,
-      freshness: getAttributionFreshnessAtReferenceInstant(
-        source.attribution,
-        reference
-      ),
+      freshness: getAttributionFreshness(source.attribution, reference),
       reviewedAt: source.attribution.reviewedAt,
       trustAssessment: null,
       statusLabel: humanize(source.sourceType) + " · " + source.publisher,

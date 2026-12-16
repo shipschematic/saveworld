@@ -1,9 +1,9 @@
 import {
-  computeFreshnessAtReferenceInstant,
+  computeFreshness,
   getCurrentTrustAssessment,
   getTrustClassification,
-  isTrustAssessmentExpiredAtReferenceInstant,
-  isTrustedDonationOrganizationAtReferenceInstant,
+  isTrustAssessmentExpired,
+  isTrustedDonationOrganization,
   resolveReferenceInstant,
   type ReferenceInstantInput,
 } from "../../domain";
@@ -60,7 +60,7 @@ export function assessOpportunityAccess({
 }): OpportunityAccess {
   const referenceInstant = resolveReferenceInstant(now);
   const reasons: string[] = [];
-  const freshness = computeFreshnessAtReferenceInstant(
+  const freshness = computeFreshness(
     opportunity.lastCheckedAt,
     referenceInstant
   );
@@ -77,15 +77,14 @@ export function assessOpportunityAccess({
     trustClassification = getTrustClassification(organization, assessments);
     const current = getCurrentTrustAssessment(organization, assessments);
     trustExpired =
-      current !== null &&
-      isTrustAssessmentExpiredAtReferenceInstant(current, referenceInstant);
+      current !== null && isTrustAssessmentExpired(current, referenceInstant);
     if (organization.publicationStatus !== "published") {
       reasons.push(
         "Responsible organization is not published in this dataset."
       );
     }
     if (
-      !isTrustedDonationOrganizationAtReferenceInstant(
+      !isTrustedDonationOrganization(
         organization,
         assessments,
         referenceInstant

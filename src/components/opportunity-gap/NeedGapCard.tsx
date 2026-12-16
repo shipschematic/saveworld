@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import {
-  getAttributionFreshnessAtReferenceInstant,
+  getAttributionFreshness,
   resolveReferenceInstant,
   type ReferenceInstantInput,
   type Source,
@@ -114,10 +114,7 @@ export default function NeedGapCard({
 }) {
   const referenceInstant = resolveReferenceInstant(now);
   const { need, crisis, assessment } = view;
-  const freshness = getAttributionFreshnessAtReferenceInstant(
-    need.attribution,
-    referenceInstant
-  );
+  const freshness = getAttributionFreshness(need.attribution, referenceInstant);
   const missingItems = missingEvidenceItems(assessment);
   const sourceNames = need.attribution.sourceIds
     .map((id) => sourcesById.get(id)?.name ?? id)
