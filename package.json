@@ -1,0 +1,15 @@
+{
+  "name": "saveworld",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SAVE THE WORLD — global humanitarian intelligence and action platform",
+  "type": "module",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3"
+  }
+}

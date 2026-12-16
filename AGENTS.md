@@ -1,0 +1,68 @@
+# SAVE THE WORLD — Agent Guide
+
+## Source of truth
+
+Read `spec.md` before implementing major functionality. It is the canonical
+product and engineering specification. If an implementation detail conflicts
+with the product principles in `spec.md`, the product principles take
+precedence.
+
+Do not invent new product behaviour without documenting the decision.
+
+## Product summary
+
+SAVE THE WORLD is a global humanitarian intelligence and action platform:
+help people discover humanitarian emergencies, understand needs, find
+trustworthy organizations, and contribute money, time, skills, or resources
+through official organizational channels.
+
+Core journey: DISCOVER, UNDERSTAND, MATCH, ACT, MEASURE.
+
+## Stack (per spec.md §4.1)
+
+- React + TypeScript + Vite, client-first, route-level code splitting
+- Package manager: pnpm (lockfile committed, dependencies pinned)
+- Deployment target: Cloudflare Pages; Workers/D1/R2/Queues added progressively
+- Globe: React Three Fiber / Three.js; operational map: MapLibre GL JS
+- Styling: Tailwind CSS, shadcn/ui, Radix UI
+- Data: TanStack Query; client state: Zustand; routing: React Router
+- Charts: Apache ECharts; forms: React Hook Form + Zod
+- Animation: Motion
+- Testing: Vitest, React Testing Library, Playwright
+
+Use stable, mutually compatible versions. Do not introduce beta packages
+into the production foundation without an explicit decision.
+
+## Repository rules
+
+- Public GitHub repository: https://github.com/shipschematic/saveworld
+- `.surge/` and `CNAME` are git-ignored deployment artefacts. Never commit them.
+- No secrets in source control or browser bundles. Use Cloudflare bindings for secrets.
+- This file (`AGENTS.md`) is the agent entry point. Do not create a `CLAUDE.md`.
+
+## Pre-commit
+
+Husky + lint-staged + Prettier are set up:
+
+- `.husky/pre-commit` runs `pnpm exec lint-staged`
+- `.lintstagedrc` runs Prettier on staged files
+- `.prettierrc` holds the formatting defaults
+
+There are no `typecheck` or `test` scripts yet, so the hook omits them.
+When the app scaffold adds those scripts, add `pnpm run typecheck` and
+`pnpm run test` to `.husky/pre-commit`.
+
+## Hard constraints from the specification
+
+- Never collect donations or payment information. Link only to official,
+  verified organization donation destinations, with last-checked dates.
+- Unverified organizations must not be presented as trusted donation destinations.
+- Trust classification and crisis relevance are separate concepts.
+- No organization can buy verification or a favourable ranking.
+- Distinguish funds requested, pledged, received, and assistance delivered.
+  Never present clicks or pledges as aid delivered or lives saved.
+- Preserve source attribution, publication dates, and freshness status.
+  Never present stale information as live, or missing data as absence of need.
+- Represent affected people with dignity. No exploitative imagery or gamified suffering.
+- Do not use generative AI as an authoritative source of crisis facts.
+- Public discovery must work without an account and without WebGL.
