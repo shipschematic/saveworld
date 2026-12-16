@@ -308,6 +308,22 @@ describe("crisis profile page", () => {
     ).toBeInTheDocument();
   });
 
+  it("carries selection and filters back to the directory/map and globe (ticket 32)", () => {
+    renderProfile(
+      "/crises/ukraine-war?q=ukraine&category=conflict&status=ongoing&region=europe&crisis=ukraine-war"
+    );
+    const carried =
+      "q=ukraine&category=conflict&status=ongoing&region=europe&crisis=ukraine-war";
+    expect(screen.getByRole("link", { name: /^crises$/i })).toHaveAttribute(
+      "href",
+      `/crises?${carried}`
+    );
+    expect(screen.getByRole("link", { name: /globe/i })).toHaveAttribute(
+      "href",
+      `/explore?${carried}`
+    );
+  });
+
   it("defaults to the unified reference instant: Sudan is stale in Dec 2026, capture date is provenance only", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-16T00:00:00.000Z"));
