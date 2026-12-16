@@ -99,7 +99,9 @@ crisis profile (05), organizations (07), donate (10), and impact (11):
   evidence dimensions plus `under-addressed` / `sufficient-evidence` /
   `insufficient-evidence`; there is no composite score anywhere
 - `filters.ts` — shared globe/map/directory filter state, selected
-  crisis, and pure matchers (`initialFilterState`, `DEFAULT_FILTERS`)
+  crisis, and pure matchers (`createDefaultFilters`, `selectCrisis`,
+  `applyCrisisFilters`, `applyOrganizationFilters`,
+  `applyNeedFilters`, `applyOpportunityFilters`)
 - `validate-dataset.ts` — referential and policy validation
   (`validateDataset` returns issues; empty means valid)
 - `seed-data.ts` — `sampleDataset` (alias `SEED_DATASET`), a
