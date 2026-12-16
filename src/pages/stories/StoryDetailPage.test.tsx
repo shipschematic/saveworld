@@ -34,6 +34,9 @@ const gatedDataset: DomainDataset = {
           credit: "Cleared Credit",
           rightsConfirmed: true,
           consentConfirmed: true,
+          altText: "Volunteers loading shelter kits onto a truck",
+          width: 1200,
+          height: 800,
         },
         {
           url: "https://example.org/withheld-media.jpg",
@@ -127,6 +130,15 @@ describe("story detail page", () => {
     const img = document.querySelector("img");
     expect(img).not.toBeNull();
     expect(img).toHaveAttribute("src", "https://example.org/cleared-media.jpg");
+    // Rights-cleared media renders the record's own descriptive alt text,
+    // with explicit dimensions and lazy loading (ticket 36).
+    expect(img).toHaveAttribute(
+      "alt",
+      "Volunteers loading shelter kits onto a truck"
+    );
+    expect(img).toHaveAttribute("width", "1200");
+    expect(img).toHaveAttribute("height", "800");
+    expect(img).toHaveAttribute("loading", "lazy");
     expect(screen.getByText(/Cleared Credit/)).toBeInTheDocument();
     expect(screen.getAllByText(/rights confirmed/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/consent confirmed/i).length).toBeGreaterThan(0);
@@ -136,6 +148,34 @@ describe("story detail page", () => {
     expect(
       screen.getAllByText(/not both confirmed|withheld/i).length
     ).toBeGreaterThan(0);
+  });
+
+  it("media without a record alt text falls back to a per-record description (credit and story), never a generic template, and still lazy-loads", () => {
+    const legacyDataset: DomainDataset = {
+      ...gatedDataset,
+      stories: [
+        {
+          ...gatedDataset.stories[0],
+          mediaReferences: [
+            {
+              url: "https://example.org/cleared-media.jpg",
+              credit: "Cleared Credit",
+              rightsConfirmed: true,
+              consentConfirmed: true,
+            },
+          ],
+        },
+      ],
+    };
+    renderStory("media-gate-sample", legacyDataset);
+    const img = document.querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img).toHaveAttribute("loading", "lazy");
+    const alt = img!.getAttribute("alt") ?? "";
+    expect(alt).toContain("Cleared Credit");
+    expect(alt).toContain("Media gate sample story");
+    expect(alt).not.toBe("Media for: Media gate sample story");
+    expect(alt).not.toBe("Media for");
   });
 
   it("labels a stale story as stale", () => {

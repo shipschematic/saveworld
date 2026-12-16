@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import {
@@ -189,6 +190,77 @@ describe("Humanity in Action impact page", () => {
     expect(
       reported.queryByText("Independently verified")
     ).not.toBeInTheDocument();
+  });
+
+  it("find keeps matching records under their evidence-trail group heading and hides hit-less groups; clearing restores all groups", async () => {
+    const user = userEvent.setup();
+    renderImpact(verifiedDataset);
+    const input = screen.getByRole("searchbox", {
+      name: /find within listed impact records/i,
+    });
+    await user.type(input, "verified sample distribution");
+    cardFor(/verified sample distribution/i);
+    expect(
+      screen
+        .getByRole("heading", { name: /verified sample distribution/i })
+        .closest("section")
+        ?.querySelector("h2")?.textContent
+    ).toMatch(/independently verified outcomes/i);
+    expect(
+      screen.queryByRole("heading", {
+        name: /emergency food assistance in sudan/i,
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: /organization-reported results/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/1 of 3 impact records shown/i)
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /clear find/i }));
+    expect(input).toHaveValue("");
+    expect(
+      screen.getByRole("heading", {
+        name: /emergency food assistance in sudan/i,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /organization-reported results/i })
+    ).toBeInTheDocument();
+  });
+
+  it("find with no matches explains that no listed record matches — never absence of need — and clearing restores the groups", async () => {
+    const user = userEvent.setup();
+    renderImpact(verifiedDataset);
+    const input = screen.getByRole("searchbox", {
+      name: /find within listed impact records/i,
+    });
+    await user.type(input, "zzznoresultterm");
+    expect(
+      screen.getByRole("heading", {
+        name: /no impact records match your find/i,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/no listed impact record matches/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/not evidence that there is no need/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: /verified sample distribution/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /clear find/i }));
+    expect(
+      screen.getByRole("heading", {
+        name: /emergency food assistance in sudan/i,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /organization-reported results/i })
+    ).toBeInTheDocument();
   });
 
   it("states that clicks and pledges are never presented as aid delivered, and merchandises no outcome counters", () => {

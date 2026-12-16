@@ -4,7 +4,11 @@ import type { Story } from "../../domain";
  * Media rendering gate (ticket 10, spec §4.12 dignity/media rights).
  *
  * Media is shown only when BOTH rights and consent are confirmed, with
- * its credit and both confirmations labelled. Anything else is withheld
+ * its credit and both confirmations labelled. Shown media carries the
+ * record's own descriptive alt text (ticket 36) — falling back to a
+ * per-record credit-and-story description for records without one —
+ * plus recorded dimensions where present, and lazy loading.
+ * Anything else is withheld
  * entirely — no image, no link, no URL in the output — and only a note
  * (with the recorded credit) explains why. Stories without media render
  * typographically; no stock or generated crisis imagery is ever used.
@@ -32,7 +36,14 @@ export default function MediaReferences({
               <figure>
                 <img
                   src={media.url}
-                  alt={`Media for: ${storyTitle}`}
+                  alt={
+                    media.altText?.trim()
+                      ? media.altText
+                      : `${media.credit} — media for ${storyTitle}`
+                  }
+                  width={media.width}
+                  height={media.height}
+                  loading="lazy"
                   className="max-w-full rounded-md border border-slate-200"
                 />
                 <figcaption className="mt-2 text-sm text-slate-700">

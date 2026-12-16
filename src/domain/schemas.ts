@@ -543,6 +543,12 @@ export const storySchema = z
         credit: z.string().min(1),
         rightsConfirmed: z.boolean(),
         consentConfirmed: z.boolean(),
+        // Ticket 36: optional, backward-compatible descriptive media
+        // metadata. Records omitting these remain valid; the renderer
+        // falls back to a per-record description.
+        altText: z.string().min(1).optional(),
+        width: z.number().int().positive().optional(),
+        height: z.number().int().positive().optional(),
       })
     ),
     publicationStatus: z.enum(PUBLICATION_STATUSES),

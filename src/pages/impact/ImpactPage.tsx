@@ -1,16 +1,19 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import PageFindControl from "../../components/find/PageFindControl";
 import AttributionLine from "../../components/stories/AttributionLine";
 import SampleDataNote from "../../components/stories/SampleDataNote";
 import VerificationBadge from "../../components/stories/VerificationBadge";
 import {
   IMPACT_CATEGORY_LABELS,
+  IMPACT_VERIFICATION_LABELS,
   formatDate,
   formatImpactResult,
   freshnessLabel,
 } from "../../components/stories/story-labels";
 import {
   getAttributionFreshness,
+  matchesSearchQuery,
   resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
@@ -167,6 +170,60 @@ export default function ImpactPage({
       )
       .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
   })).filter((group) => group.records.length > 0);
+
+  // Page-local find (ticket 36): filters records within the groups
+  // computed above, reusing #30 matching semantics read-only. Group
+  // membership, headings and descriptions are computed before find
+  // and never change under it; hit-less groups are hidden, order
+  // within a group is preserved (filter, never re-rank), and no
+  // record is upgraded or re-badged by a match. Note this is unlike
+  // global search (#30), which deliberately does not index impact
+  // claims: page find only filters records already listed here.
+  const [findQuery, setFindQuery] = useState("");
+  const findActive = findQuery.trim().length > 0;
+
+  function recordFindFields(record: ImpactRecord): string[] {
+    const organization = organizationsById.get(record.organizationId);
+    const crisis = record.crisisId
+      ? crisesById.get(record.crisisId)
+      : undefined;
+    const linkedEvidence = resolvableEvidence(record);
+    return [
+      record.programmeName,
+      IMPACT_CATEGORY_LABELS[record.category],
+      record.category,
+      record.remainingChallenges,
+      organization?.name ?? record.organizationId,
+      crisis?.name ?? "",
+      record.result.unit ?? "",
+      record.verificationStatus,
+      IMPACT_VERIFICATION_LABELS[record.verificationStatus],
+      presentationGroupId(record, linkedEvidence.length),
+      ...linkedEvidence.flatMap((evidence) => [
+        evidence.claim,
+        sourcesById.get(evidence.sourceId)?.name ?? evidence.sourceId,
+      ]),
+    ];
+  }
+
+  const visibleGroups = findActive
+    ? groups
+        .map((group) => ({
+          ...group,
+          records: group.records.filter((record) =>
+            matchesSearchQuery(recordFindFields(record), findQuery)
+          ),
+        }))
+        .filter((group) => group.records.length > 0)
+    : groups;
+  const totalRecords = groups.reduce(
+    (sum, group) => sum + group.records.length,
+    0
+  );
+  const visibleCount = visibleGroups.reduce(
+    (sum, group) => sum + group.records.length,
+    0
+  );
 
   function renderRecord(record: ImpactRecord) {
     const organization = organizationsById.get(record.organizationId);
@@ -415,6 +472,21 @@ export default function ImpactPage({
 
       <SampleDataNote dataset={dataset} />
 
+      {groups.length > 0 ? (
+        <PageFindControl
+          id="impact-find"
+          label="Find within listed impact records"
+          placeholder="Programme, organization, crisis or evidence claim"
+          query={findQuery}
+          onQueryChange={setFindQuery}
+          statusText={
+            findActive
+              ? `${visibleCount} of ${totalRecords} impact records shown`
+              : null
+          }
+        />
+      ) : null}
+
       {groups.length === 0 ? (
         <section aria-labelledby="no-impact-heading" className="py-10">
           <h2
@@ -436,8 +508,23 @@ export default function ImpactPage({
             </Link>
           </p>
         </section>
+      ) : visibleGroups.length === 0 ? (
+        <section aria-labelledby="no-impact-match-heading" className="py-10">
+          <h2
+            id="no-impact-match-heading"
+            className="text-2xl font-bold text-slate-900"
+          >
+            No impact records match your find
+          </h2>
+          <p className="mt-3 max-w-prose text-base text-slate-700">
+            No listed impact record matches “{findQuery.trim()}”. This only
+            means no listed record matches those terms in this dataset — it does
+            not mean nothing has been accomplished, and it is not evidence that
+            there is no need. Try different terms or clear the find.
+          </p>
+        </section>
       ) : (
-        groups.map((group) => (
+        visibleGroups.map((group) => (
           <section
             key={group.status}
             aria-labelledby={`impact-group-${group.status}`}

@@ -211,6 +211,58 @@ test("MEASURE: story detail shows publication state; impact separates verificati
   ).toBeVisible();
 });
 
+test("find within Stories filters listed published stories; clearing restores them", async ({
+  page,
+}) => {
+  await page.goto("/stories");
+  const find = page.getByRole("searchbox", { name: /Find within/ });
+  await expect(find).toBeVisible();
+  await find.fill("Myanmar");
+  await expect(
+    page.getByRole("link", { name: /Myanmar earthquake recovery/i })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Shelter support in Ukraine/i })
+  ).toHaveCount(0);
+  await expect(page.getByText(/1 of 2 published stories shown/)).toBeVisible();
+
+  await find.fill("zzzznomatch");
+  await expect(
+    page.getByText(/No listed published stories match/)
+  ).toBeVisible();
+  await expect(page.getByText(/no need/i)).toBeVisible();
+
+  await page.getByRole("button", { name: /Clear find/ }).click();
+  await expect(
+    page.getByRole("link", { name: /Shelter support in Ukraine/i })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Myanmar earthquake recovery/i })
+  ).toBeVisible();
+});
+
+test("find within Impact filters records without changing evidence-trail groups", async ({
+  page,
+}) => {
+  await page.goto("/impact");
+  const find = page.getByRole("searchbox", { name: /Find within/ });
+  await expect(find).toBeVisible();
+  await find.fill("food assistance sudan");
+  await expect(
+    page.getByRole("heading", { name: /Emergency food assistance in Sudan/i })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Organization-reported results/i })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Shelter assistance in Ukraine/i })
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: /Clear find/ }).click();
+  await expect(
+    page.getByRole("heading", { name: /Shelter assistance in Ukraine/i })
+  ).toBeVisible();
+});
+
 test("search: shell search syncs q to URL; empty results are explicit", async ({
   page,
 }) => {
