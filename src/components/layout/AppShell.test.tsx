@@ -56,6 +56,41 @@ describe("shell interactions", () => {
     );
   });
 
+  it("sets a section title for exact routes", async () => {
+    renderApp("/crises");
+    await screen.findByRole("heading", { level: 1, name: /crises/i });
+    expect(document.title).toBe("Crises | SAVE THE WORLD");
+  });
+
+  it.each([
+    ["/crises/sudan-conflict", /Sudan Conflict/],
+    ["/organizations/world-food-programme", /World Food Programme/],
+    [
+      "/stories/ukraine-shelter-support-sample",
+      /Ukraine Shelter Support Sample/,
+    ],
+    [
+      "/opportunities/wfp-logistics-remote-sample",
+      /Wfp Logistics Remote Sample/,
+    ],
+  ])(
+    "sets a humanized detail title for %s, not the shell default",
+    async (route, expected) => {
+      renderApp(route);
+      // Shell effect runs on mount; the routed page heading proves render.
+      await screen.findByRole("heading", { level: 1 });
+      expect(document.title).toMatch(expected);
+      expect(document.title).not.toBe("SAVE THE WORLD");
+      expect(document.title).toContain("SAVE THE WORLD");
+    }
+  );
+
+  it("sets a not-found title for unknown paths", async () => {
+    renderApp("/no-such-page");
+    await screen.findByRole("heading", { level: 1 });
+    expect(document.title).toBe("Page not found | SAVE THE WORLD");
+  });
+
   it("home renders without canvas or WebGL dependence", async () => {
     const { container } = renderApp();
     expect(

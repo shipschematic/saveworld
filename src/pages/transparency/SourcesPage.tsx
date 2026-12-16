@@ -62,7 +62,7 @@ function SourceCard({
         <a
           href={source.url}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           className={inlineLinkClass}
         >
           {source.name} ({source.url}) (external)
@@ -112,7 +112,7 @@ function EvidenceCard({
           <a
             href={evidence.originalReferenceUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className={inlineLinkClass}
           >
             Original reference at {source ? source.name : "source"} (external)

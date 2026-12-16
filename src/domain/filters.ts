@@ -17,7 +17,10 @@ import type {
   TrustClassification,
   UrgencyLevel,
 } from "./enums";
-import { getTrustClassification } from "./eligibility";
+import {
+  getCurrentTrustAssessment,
+  isTrustAssessmentExpired,
+} from "./eligibility";
 
 /**
  * Shared filter + selected-crisis model (spec §4.3).
@@ -198,7 +201,8 @@ type OrganizationFilterable = Pick<
 export function applyOrganizationFilters<T extends OrganizationFilterable>(
   organizations: readonly T[],
   filters: OrganizationFilters,
-  assessments?: readonly TrustAssessment[]
+  assessments?: readonly TrustAssessment[],
+  now: Date = new Date()
 ): T[] {
   return organizations.filter((org) => {
     if (org.publicationStatus !== "published") return false;
@@ -219,14 +223,18 @@ export function applyOrganizationFilters<T extends OrganizationFilterable>(
       return false;
     if (filters.trustClassifications.length > 0) {
       // Fail closed: without assessment records no organization can be
-      // shown as having a trust classification.
+      // shown as having a trust classification. An expired current
+      // assessment likewise matches no trust filter — the same
+      // expiry-aware rule TrustBadge and donation eligibility apply,
+      // so the directory never presents expired trust as current.
       if (assessments === undefined) return false;
-      const classification = getTrustClassification(org, assessments);
-      if (
-        classification === null ||
-        !filters.trustClassifications.includes(classification)
-      )
+      const current = getCurrentTrustAssessment(org, assessments);
+      if (current === null || isTrustAssessmentExpired(current, now)) {
         return false;
+      }
+      if (!filters.trustClassifications.includes(current.classification)) {
+        return false;
+      }
     }
     return true;
   });

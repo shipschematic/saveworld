@@ -30,7 +30,7 @@ export default function OpportunityDetailPage({
 
   if (!opportunity) {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+      <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
         <h1 className="text-3xl font-semibold text-slate-950">
           Opportunity not found
         </h1>
@@ -46,7 +46,7 @@ export default function OpportunityDetailPage({
             Back to all opportunities
           </Link>
         </p>
-      </main>
+      </div>
     );
   }
 
@@ -72,7 +72,7 @@ export default function OpportunityDetailPage({
     .filter((source) => source !== undefined);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <p>
         <Link
           to="/opportunities"
@@ -266,6 +266,6 @@ export default function OpportunityDetailPage({
           Reviewed: {formatDate(opportunity.attribution.reviewedAt)}
         </p>
       </section>
-    </main>
+    </div>
   );
 }

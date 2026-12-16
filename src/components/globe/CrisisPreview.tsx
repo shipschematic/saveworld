@@ -105,10 +105,10 @@ export default function CrisisPreview({
             {sources.map((source) => (
               <li key={source.id}>
                 <a
-                  className="underline decoration-teal-700 underline-offset-2"
+                  className="inline-flex min-h-11 items-center underline decoration-teal-700 underline-offset-2"
                   href={source.url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                 >
                   {source.name}
                 </a>

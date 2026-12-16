@@ -82,13 +82,14 @@ export default function OrganizationsDirectoryPage({
     const filtered = applyOrganizationFilters(
       published,
       filters,
-      dataset.trustAssessments
+      dataset.trustAssessments,
+      now
     ).filter((org) => matchesSearch(org, searchQuery));
     // Neutral alphabetical order only. Alphabetical order is not a trust
     // or recommendation ranking, and no organization can purchase a
     // favourable position.
     return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "en-GB"));
-  }, [published, filters, dataset.trustAssessments, searchQuery]);
+  }, [published, filters, dataset.trustAssessments, searchQuery, now]);
 
   const relationshipCounts = useMemo(() => {
     const counts = new Map<string, number>();

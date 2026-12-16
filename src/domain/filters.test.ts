@@ -10,6 +10,7 @@ import {
   resolveSelectedCrisis,
   selectCrisis,
   type GlobalFilterState,
+  type OrganizationFilters,
 } from "./filters";
 import type {
   Crisis,
@@ -220,6 +221,34 @@ describe("organization filters (trust is separate from relevance)", () => {
       assessments
     );
     expect(results.map((o) => o.id)).toEqual(["org-1"]);
+  });
+
+  it("excludes an expired VERIFIED assessment from a VERIFIED trust filter", () => {
+    const filters = createDefaultFilters().organizations;
+    const expired = {
+      ...trust("org-1", "VERIFIED"),
+      reviewExpiresAt: "2026-06-01T00:00:00.000Z",
+    };
+    const before = new Date("2026-05-01T00:00:00.000Z");
+    const after = new Date("2026-07-01T00:00:00.000Z");
+    const wanted: OrganizationFilters = {
+      ...filters,
+      trustClassifications: ["VERIFIED"],
+    };
+    // Current at `before`: matches. Expired at `after`: fail closed.
+    expect(
+      applyOrganizationFilters([organization()], wanted, [expired], before).map(
+        (o) => o.id
+      )
+    ).toEqual(["org-1"]);
+    expect(
+      applyOrganizationFilters([organization()], wanted, [expired], after)
+    ).toHaveLength(0);
+    // Without a trust filter the organization still lists (badge carries
+    // the expiry state, exactly as TrustBadge does).
+    expect(
+      applyOrganizationFilters([organization()], filters, [expired], after)
+    ).toHaveLength(1);
   });
 
   it("filters by type and focus area", () => {

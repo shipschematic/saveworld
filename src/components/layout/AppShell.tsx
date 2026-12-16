@@ -41,6 +41,33 @@ const titles: Record<string, string> = {
   "/search": "Search | SAVE THE WORLD",
 };
 
+const detailTitlePrefixes = [
+  "/crises/",
+  "/organizations/",
+  "/stories/",
+  "/opportunities/",
+] as const;
+
+function humanizeSlug(slug: string): string {
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function titleForPathname(pathname: string): string {
+  const exact = titles[pathname];
+  if (exact !== undefined) return exact;
+  for (const prefix of detailTitlePrefixes) {
+    if (pathname.startsWith(prefix) && pathname.length > prefix.length) {
+      const name = humanizeSlug(pathname.slice(prefix.length));
+      if (name.length > 0) return `${name} | SAVE THE WORLD`;
+    }
+  }
+  return "Page not found | SAVE THE WORLD";
+}
+
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center rounded-md px-3 py-2 text-base font-medium focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
     isActive
@@ -57,7 +84,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setMenuOpen(false);
-    document.title = titles[location.pathname] ?? "SAVE THE WORLD";
+    document.title = titleForPathname(location.pathname);
     if (firstRender.current) {
       firstRender.current = false;
       return;

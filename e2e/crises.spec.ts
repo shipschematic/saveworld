@@ -39,7 +39,7 @@ test("crisis directory journey: filter, select syncs URL and preview, profile li
     has: page.getByRole("heading", { name: /Sudan conflict/i }),
   });
   await sudanCard
-    .getByRole("button", { name: /Select Sudan conflict.*on map/i })
+    .getByRole("button", { name: /Show on map.*Sudan conflict/i })
     .click();
   await expect(page).toHaveURL(/\/crises\?crisis=sudan-conflict$/);
   const preview = page.getByRole("region", {
