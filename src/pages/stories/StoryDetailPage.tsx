@@ -4,6 +4,11 @@ import AttributionLine from "../../components/stories/AttributionLine";
 import MediaReferences from "../../components/stories/MediaReferences";
 import RelatedEntities from "../../components/stories/RelatedEntities";
 import SampleDataNote from "../../components/stories/SampleDataNote";
+import { statusBadgeClass } from "../../components/primitives/status-styles";
+import {
+  pageTitleClass,
+  sectionTitleClass,
+} from "../../components/primitives/typography";
 import {
   STORY_CATEGORY_LABELS,
   formatDate,
@@ -28,10 +33,8 @@ import {
  * status (freshness as of the unified reference instant) are always shown.
  */
 
-const badgeClass =
-  "inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800";
-const staleBadgeClass =
-  "inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900";
+const badgeClass = statusBadgeClass("neutral", "soft");
+const staleBadgeClass = statusBadgeClass("stale", "soft");
 
 export default function StoryDetailPage({
   dataset = sampleDataset,
@@ -63,9 +66,7 @@ export default function StoryDetailPage({
   if (!story) {
     return (
       <div>
-        <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-          Story not found
-        </h1>
+        <h1 className={pageTitleClass}>Story not found</h1>
         <p className="mt-4 max-w-prose text-lg text-slate-700">
           No published story matches “{slug ?? ""}”. It may not exist, may not
           be published yet, or the link may be incorrect.
@@ -120,9 +121,7 @@ export default function StoryDetailPage({
 
       <SampleDataNote dataset={dataset} />
 
-      <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-slate-950">
-        {story.title}
-      </h1>
+      <h1 className={`mt-6 ${pageTitleClass}`}>{story.title}</h1>
 
       <ul
         className="mt-4 flex flex-wrap gap-2"
@@ -138,7 +137,7 @@ export default function StoryDetailPage({
       </ul>
 
       {isStale ? (
-        <p className="mt-4 max-w-prose text-base font-semibold text-amber-900">
+        <p className="mt-4 max-w-prose text-base font-semibold text-stale-text">
           This story is stale: it was last reviewed{" "}
           {formatDate(story.attribution.reviewedAt)} and may be outdated. Verify
           current status at the named source before relying on it.
@@ -165,14 +164,14 @@ export default function StoryDetailPage({
       </div>
 
       <section aria-labelledby="related-heading" className="mt-10">
-        <h2 id="related-heading" className="text-2xl font-bold text-slate-900">
+        <h2 id="related-heading" className={sectionTitleClass}>
           Related crisis and organizations
         </h2>
         <RelatedEntities crisis={crisis} organizations={organizations} />
       </section>
 
       <section aria-labelledby="media-heading" className="mt-10">
-        <h2 id="media-heading" className="text-2xl font-bold text-slate-900">
+        <h2 id="media-heading" className={sectionTitleClass}>
           Media
         </h2>
         <MediaReferences
@@ -182,10 +181,7 @@ export default function StoryDetailPage({
       </section>
 
       <section aria-labelledby="editorial-heading" className="mt-10">
-        <h2
-          id="editorial-heading"
-          className="text-2xl font-bold text-slate-900"
-        >
+        <h2 id="editorial-heading" className={sectionTitleClass}>
           Editorial standards
         </h2>
         <p className="mt-3 max-w-prose text-base text-slate-700">

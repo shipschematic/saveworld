@@ -4,6 +4,11 @@ import PageFindControl from "../../components/find/PageFindControl";
 import AttributionLine from "../../components/stories/AttributionLine";
 import SampleDataNote from "../../components/stories/SampleDataNote";
 import VerificationBadge from "../../components/stories/VerificationBadge";
+import { statusBadgeClass } from "../../components/primitives/status-styles";
+import {
+  pageTitleClass,
+  sectionTitleClass,
+} from "../../components/primitives/typography";
 import {
   IMPACT_CATEGORY_LABELS,
   IMPACT_VERIFICATION_LABELS,
@@ -79,10 +84,8 @@ const GROUPS: Array<{
   },
 ];
 
-const badgeClass =
-  "inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-800";
-const staleBadgeClass =
-  "inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900";
+const badgeClass = statusBadgeClass("neutral", "soft");
+const staleBadgeClass = statusBadgeClass("stale", "soft");
 
 function verificationNote(
   record: ImpactRecord,
@@ -270,7 +273,7 @@ export default function ImpactPage({
             {verificationNote(record, organizationName, linkedEvidence.length)}
           </p>
           {isStale ? (
-            <p className="mt-2 max-w-prose text-base font-semibold text-amber-900">
+            <p className="mt-2 max-w-prose text-base font-semibold text-stale-text">
               This record is stale: it was last reviewed{" "}
               {formatDate(record.attribution.reviewedAt)} and may be outdated.
               Verify current status at the named source before relying on it.
@@ -439,9 +442,7 @@ export default function ImpactPage({
 
   return (
     <div>
-      <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-        Humanity in Action
-      </h1>
+      <h1 className={pageTitleClass}>Humanity in Action</h1>
       <p className="mt-4 max-w-prose text-lg text-slate-700">
         Completed projects, confirmed volunteer and professional contributions,
         recovery milestones and organizational progress — with verified outcomes
@@ -489,10 +490,7 @@ export default function ImpactPage({
 
       {groups.length === 0 ? (
         <section aria-labelledby="no-impact-heading" className="py-10">
-          <h2
-            id="no-impact-heading"
-            className="text-2xl font-bold text-slate-900"
-          >
+          <h2 id="no-impact-heading" className={sectionTitleClass}>
             No impact records yet
           </h2>
           <p className="mt-3 max-w-prose text-base text-slate-700">
@@ -510,10 +508,7 @@ export default function ImpactPage({
         </section>
       ) : visibleGroups.length === 0 ? (
         <section aria-labelledby="no-impact-match-heading" className="py-10">
-          <h2
-            id="no-impact-match-heading"
-            className="text-2xl font-bold text-slate-900"
-          >
+          <h2 id="no-impact-match-heading" className={sectionTitleClass}>
             No impact records match your find
           </h2>
           <p className="mt-3 max-w-prose text-base text-slate-700">
@@ -532,7 +527,7 @@ export default function ImpactPage({
           >
             <h2
               id={`impact-group-${group.status}`}
-              className="text-2xl font-bold text-slate-900"
+              className={sectionTitleClass}
             >
               {group.heading}
             </h2>

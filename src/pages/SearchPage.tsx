@@ -1,6 +1,12 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../components/states/States";
 import {
+  pageTitleClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+  sectionTitleClass,
+} from "../components/primitives/typography";
+import {
   SEARCH_INDEXED_TYPES,
   SEARCH_TYPE_LABELS,
   sampleDataset,
@@ -60,10 +66,8 @@ function focusHeaderSearch() {
   document.getElementById("site-search")?.focus();
 }
 
-const reviseButtonClass =
-  "mt-6 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800";
-const clearLinkClass =
-  "mt-6 ml-3 inline-flex min-h-11 items-center rounded-md border border-slate-400 px-5 py-2 font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800";
+const reviseButtonClass = `mt-6 ${primaryButtonClass}`;
+const clearLinkClass = `mt-6 ml-3 ${secondaryButtonClass}`;
 
 export default function SearchPage() {
   const [params] = useSearchParams();
@@ -81,9 +85,7 @@ export default function SearchPage() {
 
   return (
     <div>
-      <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-        Search
-      </h1>
+      <h1 className={pageTitleClass}>Search</h1>
       <p className="mt-4 max-w-prose text-lg text-slate-700">
         Search across SAVE THE WORLD.
       </p>
@@ -124,10 +126,7 @@ export default function SearchPage() {
             const headingId = "search-results-" + type;
             return (
               <section key={type} aria-labelledby={headingId} className="mt-10">
-                <h2
-                  id={headingId}
-                  className="text-2xl font-bold text-slate-900"
-                >
+                <h2 id={headingId} className={sectionTitleClass}>
                   {SEARCH_TYPE_LABELS[type]} ({items.length})
                 </h2>
                 <ul className="mt-4 space-y-4">
@@ -141,12 +140,12 @@ export default function SearchPage() {
                         <h3 className="text-lg font-semibold text-slate-950">
                           <Link
                             to={result.href}
-                            className="underline decoration-teal-700 decoration-2 underline-offset-4 hover:text-teal-900 focus-visible:outline-3 focus-visible:outline-teal-800"
+                            className="underline decoration-primary decoration-2 underline-offset-4 hover:text-primary-deep focus-visible:outline-3 focus-visible:outline-primary"
                           >
                             {result.title}
                           </Link>
                         </h3>
-                        <p className="mt-1 text-sm font-medium text-teal-900">
+                        <p className="mt-1 text-sm font-medium text-primary-deep">
                           {SEARCH_TYPE_SINGULAR[type]} ·{" "}
                           {capitalize(result.freshness)}
                           {" — "}

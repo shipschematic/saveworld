@@ -18,6 +18,15 @@ import {
   formatImpactResult,
 } from "../components/stories/story-labels";
 import { affectedPeopleText, freshnessText } from "./crises/CrisisCard";
+import { CautionNote } from "../components/primitives/Primitives";
+import {
+  cardClass as sharedCardClass,
+  factTextClass,
+  heroTitleClass,
+  sectionTitleClass,
+  staleTextClass,
+  subsectionTitleClass,
+} from "../components/primitives/typography";
 import {
   CATEGORY_LABELS,
   REGION_LABELS,
@@ -118,11 +127,11 @@ function freshnessInfo(
   return { line, stale };
 }
 
-const factClass = "mt-1 text-sm text-slate-700";
-const staleClass = "mt-2 max-w-prose text-sm font-semibold text-amber-900";
-const cardClass = "rounded-lg border border-slate-200 p-5";
+const factClass = factTextClass;
+const staleClass = staleTextClass;
+const cardClass = sharedCardClass;
 const sectionLinkClass =
-  "inline-flex min-h-11 items-center font-semibold text-teal-900 underline decoration-2 underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800";
+  "inline-flex min-h-11 items-center font-semibold text-primary-deep underline decoration-2 underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 export default function HomePage({
   dataset = sampleDataset,
@@ -204,10 +213,8 @@ export default function HomePage({
 
   return (
     <div>
-      <h1 className="max-w-3xl text-5xl font-extrabold tracking-tight text-slate-950">
-        SAVE THE WORLD
-      </h1>
-      <p className="mt-4 text-2xl text-teal-900">
+      <h1 className={`max-w-3xl ${heroTitleClass}`}>SAVE THE WORLD</h1>
+      <p className="mt-4 text-2xl text-primary-deep">
         The world needs help. You can make a difference.
       </p>
       <p className="mt-6 max-w-prose text-lg text-slate-700">
@@ -232,10 +239,7 @@ export default function HomePage({
       </ol>
 
       <section aria-labelledby="homepage-selections" className="mt-12">
-        <h2
-          id="homepage-selections"
-          className="text-3xl font-bold text-slate-950"
-        >
+        <h2 id="homepage-selections" className={subsectionTitleClass}>
           A limited selection from this dataset
         </h2>
         <p className="mt-3 max-w-prose text-base text-slate-700">
@@ -246,20 +250,15 @@ export default function HomePage({
           never as zero, and never as absence of need.
         </p>
         {dataset.kind === "sample" ? (
-          <p
-            role="note"
-            className="mt-4 max-w-prose rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-slate-800"
-          >
+          <CautionNote className="mt-4 max-w-prose">
             {dataset.label} Dataset captured {formatDate(dataset.capturedAt)} —
             the capture date is provenance only, not the freshness reference.
             Freshness is assessed from each record&apos;s last-reviewed date at
             the current reference instant.
-          </p>
+          </CautionNote>
         ) : null}
 
-        <h3 className="mt-8 text-2xl font-bold text-slate-950">
-          Crisis selection
-        </h3>
+        <h3 className={`mt-8 ${sectionTitleClass}`}>Crisis selection</h3>
         {selectedCrises.length === 0 ? (
           <p className="mt-2 max-w-prose text-base text-slate-700">
             No published crisis records are included in this homepage selection.
@@ -274,7 +273,7 @@ export default function HomePage({
                     <h4 className="text-xl font-bold text-slate-950">
                       <Link
                         to={`/crises/${crisis.slug}`}
-                        className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                        className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
                         {crisis.name}
                       </Link>
@@ -314,9 +313,7 @@ export default function HomePage({
           View all crises
         </Link>
 
-        <h3 className="mt-8 text-2xl font-bold text-slate-950">
-          Need selection
-        </h3>
+        <h3 className={`mt-8 ${sectionTitleClass}`}>Need selection</h3>
         {selectedNeeds.length === 0 ? (
           <p className="mt-2 max-w-prose text-base text-slate-700">
             No need records are included in this homepage selection.
@@ -371,7 +368,7 @@ export default function HomePage({
           View all needs
         </Link>
 
-        <h3 className="mt-8 text-2xl font-bold text-slate-950">
+        <h3 className={`mt-8 ${sectionTitleClass}`}>
           Donation appeal selection
         </h3>
         <p className="mt-2 max-w-prose text-base text-slate-700">
@@ -446,9 +443,7 @@ export default function HomePage({
           View donation appeals
         </Link>
 
-        <h3 className="mt-8 text-2xl font-bold text-slate-950">
-          Story selection
-        </h3>
+        <h3 className={`mt-8 ${sectionTitleClass}`}>Story selection</h3>
         {selectedStories.length === 0 ? (
           <p className="mt-2 max-w-prose text-base text-slate-700">
             No published story records are included in this homepage selection.
@@ -463,7 +458,7 @@ export default function HomePage({
                     <h4 className="text-xl font-bold text-slate-950">
                       <Link
                         to={`/stories/${story.slug}`}
-                        className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                        className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       >
                         {story.title}
                       </Link>
@@ -502,9 +497,7 @@ export default function HomePage({
           View all stories
         </Link>
 
-        <h3 className="mt-8 text-2xl font-bold text-slate-950">
-          Impact selection
-        </h3>
+        <h3 className={`mt-8 ${sectionTitleClass}`}>Impact selection</h3>
         {selectedImpacts.length === 0 ? (
           <p className="mt-2 max-w-prose text-base text-slate-700">
             No impact records are included in this homepage selection.
@@ -575,7 +568,7 @@ export default function HomePage({
       </section>
 
       <section aria-labelledby="start-exploring" className="mt-12">
-        <h2 id="start-exploring" className="text-3xl font-bold text-slate-950">
+        <h2 id="start-exploring" className={subsectionTitleClass}>
           Start exploring
         </h2>
         <p className="mt-3 max-w-prose text-base text-slate-700">
@@ -590,7 +583,7 @@ export default function HomePage({
             >
               <Link
                 to={link.to}
-                className="rounded-md text-xl font-bold text-teal-900 underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="rounded-md text-xl font-bold text-primary-deep underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 {link.title}
               </Link>

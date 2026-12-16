@@ -2,6 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import PageFindControl from "../../components/find/PageFindControl";
 import {
+  CautionNote,
+  ContentsNav,
+} from "../../components/primitives/Primitives";
+import {
   computeFreshness,
   matchesSearchQuery,
   resolveReferenceInstant,
@@ -15,7 +19,6 @@ import {
   inlineLinkClass,
   leadClass,
   pageHeadingClass,
-  sampleNoticeClass,
   sectionHeadingClass,
   sourceTypeLabel,
 } from "./transparency-labels";
@@ -218,14 +221,25 @@ export default function SourcesPage({
       </p>
 
       {dataset.kind === "sample" ? (
-        <p className={sampleNoticeClass}>
+        <CautionNote className="mt-6 max-w-prose">
           {dataset.label} Dataset captured on {formatDate(dataset.capturedAt)}.
           This registry is sample data, not live crisis information: it shows
           the structure and attribution of real source registries for
           development and design validation. Always verify current figures at
           the source itself.
-        </p>
+        </CautionNote>
       ) : null}
+
+      <ContentsNav
+        items={[
+          { id: "registry-heading", label: "Source registry" },
+          { id: "evidence-heading", label: "Evidence records" },
+          {
+            id: "corrections-heading",
+            label: "Corrections and traceability",
+          },
+        ]}
+      />
 
       {dataset.sources.length + dataset.evidenceRecords.length > 0 ? (
         <PageFindControl
@@ -244,10 +258,7 @@ export default function SourcesPage({
 
       {noMatchesAtAll ? (
         <section aria-labelledby="no-sources-match-heading" className="py-10">
-          <h2
-            id="no-sources-match-heading"
-            className="text-2xl font-bold text-slate-900"
-          >
+          <h2 id="no-sources-match-heading" className={sectionHeadingClass}>
             No sources or evidence records match your find
           </h2>
           <p className="mt-3 max-w-prose text-base text-slate-700">

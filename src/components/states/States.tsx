@@ -1,4 +1,8 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import {
+  primaryButtonClass,
+  sectionTitleClass,
+} from "../primitives/typography";
 
 export function LoadingState({ label = "Loading" }: { label?: string }) {
   return (
@@ -9,9 +13,9 @@ export function LoadingState({ label = "Loading" }: { label?: string }) {
     >
       <span
         aria-hidden="true"
-        className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-teal-800 motion-reduce:animate-none"
+        className="h-5 w-5 animate-spin rounded-full border-2 border-line-strong border-t-primary motion-reduce:animate-none"
       />
-      <p className="text-base text-slate-700">{label}…</p>
+      <p className="text-base text-body">{label}…</p>
     </div>
   );
 }
@@ -27,13 +31,13 @@ export function ErrorState({
 }) {
   return (
     <div role="alert" className="py-12">
-      <h2 className="text-2xl font-bold text-slate-900">{title}</h2>
-      <p className="mt-3 max-w-prose text-base text-slate-700">{description}</p>
+      <h2 className={sectionTitleClass}>{title}</h2>
+      <p className="mt-3 max-w-prose text-base text-body">{description}</p>
       {onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-6 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className={`mt-6 ${primaryButtonClass}`}
         >
           Try again
         </button>
@@ -51,15 +55,16 @@ export function EmptyState({
   description?: string;
   children?: ReactNode;
 }) {
+  // Unique heading id per instance (ticket 37 / ISSUE-043): several
+  // empty states may render on one page.
+  const headingId = `empty-state-title-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
-    <section aria-labelledby="empty-state-title" className="py-10">
-      <h2 id="empty-state-title" className="text-2xl font-bold text-slate-900">
+    <section aria-labelledby={headingId} className="py-10">
+      <h2 id={headingId} className={sectionTitleClass}>
         {title}
       </h2>
       {description ? (
-        <p className="mt-3 max-w-prose text-base text-slate-700">
-          {description}
-        </p>
+        <p className="mt-3 max-w-prose text-base text-body">{description}</p>
       ) : null}
       {children}
     </section>

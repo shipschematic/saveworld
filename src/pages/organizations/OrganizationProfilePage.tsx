@@ -1,5 +1,10 @@
 import { Link, useParams } from "react-router-dom";
 import TrustBadge from "../../components/organizations/TrustBadge";
+import { CautionNote } from "../../components/primitives/Primitives";
+import {
+  pageTitleClass,
+  sectionTitleClass,
+} from "../../components/primitives/typography";
 import {
   appealStatusLabel,
   appealTypeLabel,
@@ -130,7 +135,7 @@ function EvidenceList({
                   href={ev.originalReferenceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-teal-900 underline underline-offset-2"
+                  className="font-semibold text-primary-deep underline underline-offset-2"
                 >
                   Evidence source (external)
                 </a>
@@ -172,9 +177,7 @@ export default function OrganizationProfilePage({
   if (!organization) {
     return (
       <div>
-        <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-          Organization not found
-        </h1>
+        <h1 className={pageTitleClass}>Organization not found</h1>
         <p className="mt-4 max-w-prose text-lg text-slate-700">
           No published organization matches “{slug ?? ""}”. It may not exist,
           may not be published, or the link may be incorrect.
@@ -244,7 +247,7 @@ export default function OrganizationProfilePage({
       <p>
         <Link
           to="/organizations"
-          className="inline-flex min-h-11 items-center font-semibold text-teal-900 underline underline-offset-2"
+          className="inline-flex min-h-11 items-center font-semibold text-primary-deep underline underline-offset-2"
         >
           ← Back to organization directory
         </Link>
@@ -258,9 +261,7 @@ export default function OrganizationProfilePage({
           {organizationMonogram(org.name)}
         </span>
         <div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-            {org.name}
-          </h1>
+          <h1 className={pageTitleClass}>{org.name}</h1>
           <p className="mt-2 text-base text-slate-700">
             {organizationTypeLabel(org.organizationType)}
           </p>
@@ -275,9 +276,7 @@ export default function OrganizationProfilePage({
       </p>
 
       {dataset.kind === "sample" ? (
-        <p className="mt-3 max-w-prose rounded-md border border-amber-700 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          {dataset.label}
-        </p>
+        <CautionNote className="mt-3 max-w-prose">{dataset.label}</CautionNote>
       ) : null}
 
       <nav
@@ -295,7 +294,7 @@ export default function OrganizationProfilePage({
             <li key={href}>
               <a
                 href={href}
-                className="inline-flex min-h-11 items-center font-semibold text-teal-900 underline underline-offset-2"
+                className="inline-flex min-h-11 items-center font-semibold text-primary-deep underline underline-offset-2"
               >
                 {label}
               </a>
@@ -305,11 +304,7 @@ export default function OrganizationProfilePage({
       </nav>
 
       <section aria-labelledby="trust-heading" className="mt-10">
-        <h2
-          id="trust-heading"
-          tabIndex={-1}
-          className="text-2xl font-bold text-slate-900"
-        >
+        <h2 id="trust-heading" tabIndex={-1} className={sectionTitleClass}>
           Trust classification
         </h2>
         <p className="mt-2 max-w-prose text-base text-slate-700">
@@ -415,11 +410,7 @@ export default function OrganizationProfilePage({
       </section>
 
       <section aria-labelledby="identity-heading" className="mt-10">
-        <h2
-          id="identity-heading"
-          tabIndex={-1}
-          className="text-2xl font-bold text-slate-900"
-        >
+        <h2 id="identity-heading" tabIndex={-1} className={sectionTitleClass}>
           Identity, programmes and accountability
         </h2>
         <DefinitionList
@@ -451,7 +442,7 @@ export default function OrganizationProfilePage({
             href={org.officialWebsiteUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-semibold text-teal-900 underline underline-offset-2"
+            className="font-semibold text-primary-deep underline underline-offset-2"
           >
             {org.name} official website (external)
           </a>
@@ -468,7 +459,7 @@ export default function OrganizationProfilePage({
                   href={l.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-teal-900 underline underline-offset-2"
+                  className="font-semibold text-primary-deep underline underline-offset-2"
                 >
                   {l.label} (external)
                 </a>
@@ -546,11 +537,7 @@ export default function OrganizationProfilePage({
       </section>
 
       <section aria-labelledby="crises-heading" className="mt-10">
-        <h2
-          id="crises-heading"
-          tabIndex={-1}
-          className="text-2xl font-bold text-slate-900"
-        >
+        <h2 id="crises-heading" tabIndex={-1} className={sectionTitleClass}>
           Related crises and crisis relevance
         </h2>
         <p className="mt-2 max-w-prose text-base text-slate-700">
@@ -614,11 +601,7 @@ export default function OrganizationProfilePage({
       </section>
 
       <section aria-labelledby="appeals-heading" className="mt-10">
-        <h2
-          id="appeals-heading"
-          tabIndex={-1}
-          className="text-2xl font-bold text-slate-900"
-        >
+        <h2 id="appeals-heading" tabIndex={-1} className={sectionTitleClass}>
           Donation appeals
         </h2>
         {appeals.length === 0 ? (
@@ -719,7 +702,7 @@ export default function OrganizationProfilePage({
           <p className="mt-4 text-base text-slate-700">
             <Link
               to="/donate"
-              className="font-semibold text-teal-900 underline underline-offset-2"
+              className="font-semibold text-primary-deep underline underline-offset-2"
             >
               See donation discovery
             </Link>{" "}
@@ -730,7 +713,7 @@ export default function OrganizationProfilePage({
           <p className="mt-2 text-base text-slate-700">
             <Link
               to="/opportunities"
-              className="font-semibold text-teal-900 underline underline-offset-2"
+              className="font-semibold text-primary-deep underline underline-offset-2"
             >
               See contribution opportunities linked to this organization
             </Link>

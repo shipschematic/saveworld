@@ -1,6 +1,11 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import TrustBadge from "../../components/organizations/TrustBadge";
+import { CautionNote } from "../../components/primitives/Primitives";
+import {
+  pageTitleClass,
+  sectionTitleClass,
+} from "../../components/primitives/typography";
 import {
   needCategoryLabel,
   organizationMonogram,
@@ -134,9 +139,7 @@ export default function OrganizationsDirectoryPage({
 
   return (
     <div>
-      <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-        Organizations
-      </h1>
+      <h1 className={pageTitleClass}>Organizations</h1>
       <p className="mt-3 max-w-prose text-lg text-slate-700">
         Search and filter humanitarian organizations. Local and international
         organizations are eligible for the same discovery process — organization
@@ -150,9 +153,7 @@ export default function OrganizationsDirectoryPage({
         organization can purchase a trust classification or favourable ranking.
       </p>
       {dataset.kind === "sample" ? (
-        <p className="mt-3 max-w-prose rounded-md border border-amber-700 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          {dataset.label}
-        </p>
+        <CautionNote className="mt-3 max-w-prose">{dataset.label}</CautionNote>
       ) : null}
 
       <form
@@ -285,10 +286,7 @@ export default function OrganizationsDirectoryPage({
           </p>
           {visible.length === 0 ? (
             <section aria-labelledby="no-organizations-title" className="py-8">
-              <h2
-                id="no-organizations-title"
-                className="text-2xl font-bold text-slate-900"
-              >
+              <h2 id="no-organizations-title" className={sectionTitleClass}>
                 {published.length === 0
                   ? "No organizations in this dataset"
                   : "No organizations match your search and filters"}
