@@ -8,9 +8,13 @@ import DonatePage from "./DonatePage";
 
 const NOW = new Date("2026-06-15T12:00:00.000Z");
 
-function renderPage(dataset: DomainDataset = sampleDataset, now: Date = NOW) {
+function renderPage(
+  dataset: DomainDataset = sampleDataset,
+  now: Date = NOW,
+  route = "/donate"
+) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[route]}>
       <DonatePage dataset={dataset} now={now} />
     </MemoryRouter>
   );
@@ -165,5 +169,55 @@ describe("donation discovery page", () => {
         /cannot be verified|not be verified.*withdrawn|withdrawn/i
       )
     ).toBeInTheDocument();
+  });
+});
+
+describe("donation discovery shareable state (ticket 33)", () => {
+  it("deep link restores search text and appeal-type facet", () => {
+    renderPage(
+      sampleDataset,
+      NOW,
+      "/donate?q=ukraine&appeal=emergency-response"
+    );
+    expect(
+      screen.getByRole("searchbox", { name: /search donation appeals/i })
+    ).toHaveValue("ukraine");
+    expect(appealHeadings()).toHaveLength(1);
+    expect(appealHeadings()[0]).toContain("UNHCR Ukraine appeal");
+  });
+
+  it("present-but-empty appeal param is an explicit empty selection with panel clear", async () => {
+    const user = userEvent.setup();
+    renderPage(sampleDataset, NOW, "/donate?appeal=");
+    expect(appealHeadings()).toHaveLength(0);
+    expect(screen.getByText(/No donation appeals match/i)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: /clear.*(search|filter)/i })
+    );
+    expect(appealHeadings()).toHaveLength(2);
+  });
+
+  it("ignores invalid trust values on parse", () => {
+    renderPage(sampleDataset, NOW, "/donate?trust=BOGUS,VERIFIED");
+    expect(screen.getByRole("checkbox", { name: /^VERIFIED$/ })).toBeChecked();
+    expect(
+      screen.getByRole("checkbox", {
+        name: /^REVIEWED( \(no eligible appeals\))?$/,
+      })
+    ).not.toBeChecked();
+    expect(appealHeadings()).toHaveLength(2);
+  });
+});
+
+describe("donation discovery shareable state — unknown crisis id (ticket 33)", () => {
+  it("unknown crisis id in URL yields honest zero-match state with panel clear", async () => {
+    const user = userEvent.setup();
+    renderPage(sampleDataset, NOW, "/donate?crisis=no-such-crisis");
+    expect(appealHeadings()).toHaveLength(0);
+    expect(screen.getByText(/No donation appeals match/i)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: /clear.*(search|filter)/i })
+    );
+    expect(appealHeadings()).toHaveLength(2);
   });
 });

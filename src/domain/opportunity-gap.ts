@@ -17,8 +17,13 @@ import type {
  * assessed), never an invented gap.
  */
 
-export type OpportunityGapStatus =
-  "under-addressed" | "sufficient-evidence" | "insufficient-evidence";
+export const OPPORTUNITY_GAP_STATUSES = [
+  "under-addressed",
+  "sufficient-evidence",
+  "insufficient-evidence",
+] as const;
+
+export type OpportunityGapStatus = (typeof OPPORTUNITY_GAP_STATUSES)[number];
 
 export interface OpportunityGapEvidence {
   hasDocumentedUnmetRequirement: boolean;

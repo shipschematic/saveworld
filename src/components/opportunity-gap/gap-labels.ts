@@ -5,16 +5,14 @@ import type {
   OpportunityGapAssessment,
   ReportedQuantity,
 } from "../../domain/index";
+import { OPPORTUNITY_GAP_STATUSES } from "../../domain/index";
 import { humanLabel, formatDate } from "../organizations/organization-labels";
 
 export { formatDate };
 export { humanLabel };
 
-export const GAP_STATUS_ORDER = [
-  "under-addressed",
-  "sufficient-evidence",
-  "insufficient-evidence",
-] as const;
+// Single source in domain (ticket 33): the same order drives URL parsing.
+export const GAP_STATUS_ORDER = OPPORTUNITY_GAP_STATUSES;
 
 export type GapStatusFilter = (typeof GAP_STATUS_ORDER)[number];
 

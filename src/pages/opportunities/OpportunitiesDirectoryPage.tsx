@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
+  DEFAULT_OPPORTUNITY_DIRECTORY_STATUSES,
   OPPORTUNITY_STATUSES,
   OPPORTUNITY_TYPES,
   PARTICIPATION_MODES,
   sampleDataset,
 } from "../../domain";
+import { useOpportunityDiscoveryState } from "./useOpportunityDiscoveryState";
 import type { DomainDataset, ReferenceInstantInput } from "../../domain";
 import {
   getCurrentTrustAssessment,
@@ -15,7 +17,6 @@ import TrustBadge from "../../components/organizations/TrustBadge";
 import OpportunityApplicationCallout from "../../components/opportunities/OpportunityApplicationCallout";
 import {
   assessOpportunityAccess,
-  createDefaultOpportunityDirectoryFilters,
   filterOpportunities,
   opportunitySafetyNotes,
 } from "../../components/opportunities/opportunity-access";
@@ -35,17 +36,34 @@ function sameValues(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
+// Full-enum facets (ticket 33, one rule as ticket 31): values absent from
+// the dataset stay listed and selectable, marked as having no records.
+function facetSuffix(present: boolean): string {
+  return present ? "" : " (no records in dataset)";
+}
+
 export default function OpportunitiesDirectoryPage({
   dataset = sampleDataset,
   now,
 }: Props) {
   const referenceInstant = resolveReferenceInstant(now);
-  const [filters, setFilters] = useState<OpportunityDirectoryFilters>(() =>
-    createDefaultOpportunityDirectoryFilters()
-  );
-  const [searchQuery, setSearchQuery] = useState("");
-  const [skillQuery, setSkillQuery] = useState("");
-  const [locationQuery, setLocationQuery] = useState("");
+  // URL-backed discovery state (ticket 33): refresh/share/Back-Forward restore this view.
+  const {
+    state: discovery,
+    setSearchQuery,
+    setSkillQuery,
+    setLocationQuery,
+    toggleType,
+    toggleMode,
+    toggleStatus,
+    setCrisisId,
+    setOrganizationId,
+    clearFilters,
+  } = useOpportunityDiscoveryState();
+  const filters = discovery;
+  const searchQuery = discovery.searchQuery;
+  const skillQuery = discovery.skillQuery;
+  const locationQuery = discovery.locationQuery;
 
   const organizationsById = useMemo(
     () => new Map(dataset.organizations.map((org) => [org.id, org])),
@@ -77,17 +95,34 @@ export default function OpportunitiesDirectoryPage({
 
   const effectiveFilters = useMemo<OpportunityDirectoryFilters>(
     () => ({
-      ...filters,
-      searchQuery: searchQuery.trim(),
-      locationQuery: locationQuery.trim(),
-      skills: skillQuery.trim()
-        ? skillQuery
+      opportunityTypes: discovery.opportunityTypes,
+      participationModes: discovery.participationModes,
+      statuses: discovery.statuses,
+      crisisId: discovery.crisisId,
+      organizationId: discovery.organizationId,
+      searchQuery: discovery.searchQuery.trim(),
+      locationQuery: discovery.locationQuery.trim(),
+      skills: discovery.skillQuery.trim()
+        ? discovery.skillQuery
             .split(",")
             .map((skill) => skill.trim())
             .filter(Boolean)
         : [],
     }),
-    [filters, searchQuery, skillQuery, locationQuery]
+    [discovery]
+  );
+
+  const presentTypes = useMemo(
+    () => new Set(dataset.opportunities.map((opp) => opp.opportunityType)),
+    [dataset]
+  );
+  const presentModes = useMemo(
+    () => new Set(dataset.opportunities.map((opp) => opp.participationMode)),
+    [dataset]
+  );
+  const presentStatuses = useMemo(
+    () => new Set(dataset.opportunities.map((opp) => opp.status)),
+    [dataset]
   );
 
   const visible = useMemo(() => {
@@ -123,9 +158,8 @@ export default function OpportunitiesDirectoryPage({
       .sort((a, b) => a.name.localeCompare(b.name, "en-GB"));
   }, [dataset, organizationsById]);
 
-  const defaults = createDefaultOpportunityDirectoryFilters();
   const hasActiveFilters =
-    !sameValues(filters.statuses, defaults.statuses) ||
+    !sameValues(filters.statuses, DEFAULT_OPPORTUNITY_DIRECTORY_STATUSES) ||
     filters.opportunityTypes.length > 0 ||
     filters.participationModes.length > 0 ||
     filters.crisisId !== null ||
@@ -133,19 +167,6 @@ export default function OpportunitiesDirectoryPage({
     searchQuery.trim() !== "" ||
     skillQuery.trim() !== "" ||
     locationQuery.trim() !== "";
-
-  function clearAll() {
-    setFilters(createDefaultOpportunityDirectoryFilters());
-    setSearchQuery("");
-    setSkillQuery("");
-    setLocationQuery("");
-  }
-
-  function toggle<T extends string>(values: T[], value: T): T[] {
-    return values.includes(value)
-      ? values.filter((item) => item !== value)
-      : [...values, value];
-  }
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
@@ -212,17 +233,10 @@ export default function OpportunitiesDirectoryPage({
                   <input
                     type="checkbox"
                     checked={filters.opportunityTypes.includes(type)}
-                    onChange={() =>
-                      setFilters((current) => ({
-                        ...current,
-                        opportunityTypes: toggle(
-                          current.opportunityTypes,
-                          type
-                        ),
-                      }))
-                    }
+                    onChange={() => toggleType(type)}
                   />
-                  {opportunityTypeLabel(type)}
+                  {opportunityTypeLabel(type) +
+                    facetSuffix(presentTypes.has(type))}
                 </label>
               ))}
             </div>
@@ -241,17 +255,10 @@ export default function OpportunitiesDirectoryPage({
                   <input
                     type="checkbox"
                     checked={filters.participationModes.includes(mode)}
-                    onChange={() =>
-                      setFilters((current) => ({
-                        ...current,
-                        participationModes: toggle(
-                          current.participationModes,
-                          mode
-                        ),
-                      }))
-                    }
+                    onChange={() => toggleMode(mode)}
                   />
-                  {participationModeLabel(mode)}
+                  {participationModeLabel(mode) +
+                    facetSuffix(presentModes.has(mode))}
                 </label>
               ))}
             </div>
@@ -300,12 +307,7 @@ export default function OpportunitiesDirectoryPage({
               id="opportunity-crisis"
               className="mt-1 min-h-11 w-full rounded-md border border-slate-400 px-3"
               value={filters.crisisId ?? ""}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  crisisId: event.target.value || null,
-                }))
-              }
+              onChange={(event) => setCrisisId(event.target.value || null)}
             >
               <option value="">All crises</option>
               {crisisOptions.map((crisis) => (
@@ -328,10 +330,7 @@ export default function OpportunitiesDirectoryPage({
               className="mt-1 min-h-11 w-full rounded-md border border-slate-400 px-3"
               value={filters.organizationId ?? ""}
               onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  organizationId: event.target.value || null,
-                }))
+                setOrganizationId(event.target.value || null)
               }
             >
               <option value="">All organizations</option>
@@ -354,14 +353,10 @@ export default function OpportunitiesDirectoryPage({
                   <input
                     type="checkbox"
                     checked={filters.statuses.includes(status)}
-                    onChange={() =>
-                      setFilters((current) => ({
-                        ...current,
-                        statuses: toggle(current.statuses, status),
-                      }))
-                    }
+                    onChange={() => toggleStatus(status)}
                   />
-                  {opportunityStatusLabel(status)}
+                  {opportunityStatusLabel(status) +
+                    facetSuffix(presentStatuses.has(status))}
                 </label>
               ))}
             </div>
@@ -371,10 +366,10 @@ export default function OpportunitiesDirectoryPage({
             </p>
           </fieldset>
 
-          {hasActiveFilters && visible.length > 0 ? (
+          {hasActiveFilters ? (
             <button
               type="button"
-              onClick={clearAll}
+              onClick={clearFilters}
               className="inline-flex min-h-11 items-center rounded-md border border-slate-400 px-4 font-medium text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               Clear search and filters
@@ -391,20 +386,15 @@ export default function OpportunitiesDirectoryPage({
           {visible.length === 0 ? (
             <div className="mt-6 rounded-lg border border-slate-300 bg-white p-6">
               <h2 className="text-lg font-semibold text-slate-950">
-                No opportunities match your filters
+                {dataset.opportunities.length === 0
+                  ? "No opportunities in this dataset"
+                  : "No opportunities match your filters"}
               </h2>
               <p className="mt-2 text-slate-700">
-                Try a different search or filter. Opportunities are added only
-                when a responsible organization provides the details and an
-                official application route.
+                {dataset.opportunities.length === 0
+                  ? "This dataset contains no opportunities. That is a limitation of this dataset — it does not mean there are no ways to contribute."
+                  : "Try a different search or filter, or use “Clear search and filters” in the filter controls above. Opportunities are added only when a responsible organization provides the details and an official application route."}
               </p>
-              <button
-                type="button"
-                onClick={clearAll}
-                className="mt-4 inline-flex min-h-11 items-center rounded-md border border-slate-400 px-4 font-medium text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-              >
-                Clear search and filters
-              </button>
             </div>
           ) : (
             <ul className="mt-6 space-y-5">

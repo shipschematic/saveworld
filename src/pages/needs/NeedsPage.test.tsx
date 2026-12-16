@@ -443,3 +443,34 @@ describe("opportunity gap discovery — synthetic evidence qualifies (ticket 06)
     ).not.toBeInTheDocument();
   });
 });
+
+describe("needs shareable state (ticket 33)", () => {
+  it("deep link restores the crisis facet", () => {
+    renderPage(sampleDataset, "/needs?crisis=crisis-sudan-conflict");
+    expect(screen.getByText(/2 needs shown/i)).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/sudan conflict \(sample record\)/i)
+    ).toBeChecked();
+  });
+
+  it("ignores invalid facet values on parse", () => {
+    renderPage(sampleDataset, "/needs?category=bogus");
+    expect(screen.getByText(/5 needs shown/i)).toBeInTheDocument();
+  });
+
+  it("gap zero-match from URL keeps panel clear", async () => {
+    const user = userEvent.setup();
+    renderPage(sampleDataset, "/needs?gap=under-addressed");
+    expect(screen.getByText(/0 needs shown/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /clear filters/i }));
+    expect(screen.getByText(/5 needs shown/i)).toBeInTheDocument();
+  });
+
+  it("distinguishes no records in dataset from zero matching filters", () => {
+    renderPage({ ...sampleDataset, needs: [] });
+    expect(screen.getByText(/No needs in this dataset/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/No needs match the selected filters/i)
+    ).not.toBeInTheDocument();
+  });
+});

@@ -8,9 +8,12 @@ import OpportunitiesDirectoryPage from "./OpportunitiesDirectoryPage";
 
 const now = new Date("2026-06-15T12:00:00.000Z");
 
-function renderDirectory(dataset: DomainDataset = sampleDataset) {
+function renderDirectory(
+  dataset: DomainDataset = sampleDataset,
+  route = "/opportunities"
+) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[route]}>
       <OpportunitiesDirectoryPage dataset={dataset} now={now} />
     </MemoryRouter>
   );
@@ -186,7 +189,11 @@ describe("Contribution Exchange directory", () => {
     renderDirectory();
     await user.click(screen.getByRole("checkbox", { name: /^Remote$/i }));
     expect(detailLinks()).toHaveLength(3);
-    await user.click(screen.getByRole("checkbox", { name: /^In person$/i }));
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: /^In person( \(no records in dataset\))?$/i,
+      })
+    );
     // Within a facet, checked values combine as OR: remote still matches.
     expect(detailLinks()).toHaveLength(3);
     await user.click(screen.getByRole("checkbox", { name: /^Remote$/i }));
@@ -288,5 +295,38 @@ describe("Contribution Exchange directory", () => {
       screen.getByRole("button", { name: /clear.*(search|filter)/i })
     );
     expect(detailLinks()).toHaveLength(3);
+  });
+});
+
+describe("opportunities shareable state (ticket 33)", () => {
+  it("deep link restores search text", () => {
+    renderDirectory(sampleDataset, "/opportunities?q=shelter");
+    expect(
+      screen.getByRole("searchbox", { name: /search opportunities/i })
+    ).toHaveValue("shelter");
+    expect(detailLinks()).toHaveLength(1);
+    expect(detailLinks()[0].textContent).toMatch(/Shelter/);
+  });
+
+  it("status param selects closed listings only (present param overrides open default)", () => {
+    renderDirectory(syntheticDataset(), "/opportunities?status=closed");
+    const titles = detailLinks().map((el) => el.textContent ?? "");
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toMatch(/Closed logistics role/);
+  });
+
+  it("ignores invalid facet values", () => {
+    renderDirectory(sampleDataset, "/opportunities?type=bogus");
+    expect(detailLinks()).toHaveLength(3);
+  });
+
+  it("distinguishes no records in dataset from zero matching filters", () => {
+    renderDirectory({ ...sampleDataset, opportunities: [] });
+    expect(
+      screen.getByText(/No opportunities in this dataset/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/No opportunities match your filters/i)
+    ).not.toBeInTheDocument();
   });
 });

@@ -1,16 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   NEED_CATEGORIES,
   RESPONSE_PHASES,
   URGENCY_LEVELS,
   applyNeedFilters,
-  createDefaultFilters,
   resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
   type ReferenceInstantInput,
   type NeedCategory,
-  type NeedFilters,
   type ResponsePhase,
   type UrgencyLevel,
 } from "../../domain/index";
@@ -19,8 +17,8 @@ import {
   formatDate,
   gapStatusLabel,
   humanLabel,
-  type GapStatusFilter,
 } from "../../components/opportunity-gap/gap-labels";
+import { useNeedDiscoveryState } from "./useNeedDiscoveryState";
 import { buildNeedGapViews } from "../../components/opportunity-gap/gap-view";
 import NeedGapCard from "../../components/opportunity-gap/NeedGapCard";
 
@@ -33,10 +31,10 @@ const legendClass = "text-sm font-semibold text-slate-900";
 const optionLabelClass =
   "flex min-h-11 items-center gap-2 text-sm text-slate-800";
 
-function toggleValue<T>(values: readonly T[], value: T): T[] {
-  return values.includes(value)
-    ? values.filter((item) => item !== value)
-    : [...values, value];
+// Full-enum facets (ticket 33, one rule as ticket 31): values absent from
+// the dataset stay listed and selectable, marked as having no records.
+function facetSuffix(present: boolean): string {
+  return present ? "" : " (no records in dataset)";
 }
 
 export default function NeedsPage({
@@ -45,11 +43,19 @@ export default function NeedsPage({
 }: NeedsPageProps) {
   const now = resolveReferenceInstant(nowProp);
 
-  const [needFilters, setNeedFilters] = useState<NeedFilters>(
-    () => createDefaultFilters().needs
-  );
-  const [crisisIds, setCrisisIds] = useState<string[]>([]);
-  const [gapStatuses, setGapStatuses] = useState<GapStatusFilter[]>([]);
+  // URL-backed discovery state (ticket 33): refresh/share/Back-Forward restore this view.
+  const {
+    state,
+    toggleCategory,
+    toggleUrgency,
+    togglePhase,
+    toggleCrisis,
+    toggleGap,
+    clearFilters,
+  } = useNeedDiscoveryState();
+  const needFilters = state.filters;
+  const crisisIds = state.crisisIds;
+  const gapStatuses = state.gapStatuses;
 
   const allViews = useMemo(
     () => buildNeedGapViews(dataset, now),
@@ -69,29 +75,23 @@ export default function NeedsPage({
     return [...seen.values()];
   }, [allViews]);
 
-  const categoryOptions = useMemo(
-    () =>
-      NEED_CATEGORIES.filter((category) =>
-        allViews.some((view) => view.need.category === category)
-      ),
-    [allViews]
-  );
+  const presentCategories = useMemo(() => {
+    const present = new Set<NeedCategory>();
+    for (const view of allViews) present.add(view.need.category);
+    return present;
+  }, [allViews]);
 
-  const urgencyOptions = useMemo(
-    () =>
-      URGENCY_LEVELS.filter((level) =>
-        allViews.some((view) => view.need.urgencyLevel === level)
-      ),
-    [allViews]
-  );
+  const presentUrgency = useMemo(() => {
+    const present = new Set<UrgencyLevel>();
+    for (const view of allViews) present.add(view.need.urgencyLevel);
+    return present;
+  }, [allViews]);
 
-  const phaseOptions = useMemo(
-    () =>
-      RESPONSE_PHASES.filter((phase) =>
-        allViews.some((view) => view.need.responsePhase === phase)
-      ),
-    [allViews]
-  );
+  const presentPhases = useMemo(() => {
+    const present = new Set<ResponsePhase>();
+    for (const view of allViews) present.add(view.need.responsePhase);
+    return present;
+  }, [allViews]);
 
   const views = useMemo(() => {
     const filteredNeedIds = new Set(
@@ -102,15 +102,16 @@ export default function NeedsPage({
         filteredNeedIds.has(view.need.id) &&
         (crisisIds.length === 0 || crisisIds.includes(view.crisis.id)) &&
         (gapStatuses.length === 0 ||
-          gapStatuses.includes(view.assessment.status as GapStatusFilter))
+          gapStatuses.includes(view.assessment.status))
     );
   }, [allViews, crisisIds, dataset.needs, gapStatuses, needFilters]);
 
-  function clearFilters() {
-    setNeedFilters(createDefaultFilters().needs);
-    setCrisisIds([]);
-    setGapStatuses([]);
-  }
+  const hasActiveFilters =
+    needFilters.categories.length > 0 ||
+    needFilters.urgencyLevels.length > 0 ||
+    needFilters.responsePhases.length > 0 ||
+    crisisIds.length > 0 ||
+    gapStatuses.length > 0;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -154,9 +155,7 @@ export default function NeedsPage({
                 <input
                   type="checkbox"
                   checked={crisisIds.includes(crisis.id)}
-                  onChange={() =>
-                    setCrisisIds((prev) => toggleValue(prev, crisis.id))
-                  }
+                  onChange={() => toggleCrisis(crisis.id)}
                 />
                 <span>{crisis.name}</span>
               </label>
@@ -167,19 +166,17 @@ export default function NeedsPage({
         <fieldset>
           <legend className={legendClass}>Need category</legend>
           <div className="mt-2 space-y-1">
-            {categoryOptions.map((category: NeedCategory) => (
+            {NEED_CATEGORIES.map((category: NeedCategory) => (
               <label key={category} className={optionLabelClass}>
                 <input
                   type="checkbox"
                   checked={needFilters.categories.includes(category)}
-                  onChange={() =>
-                    setNeedFilters((prev) => ({
-                      ...prev,
-                      categories: toggleValue(prev.categories, category),
-                    }))
-                  }
+                  onChange={() => toggleCategory(category)}
                 />
-                <span>{humanLabel(category)}</span>
+                <span>
+                  {humanLabel(category) +
+                    facetSuffix(presentCategories.has(category))}
+                </span>
               </label>
             ))}
           </div>
@@ -188,19 +185,16 @@ export default function NeedsPage({
         <fieldset>
           <legend className={legendClass}>Urgency</legend>
           <div className="mt-2 space-y-1">
-            {urgencyOptions.map((level: UrgencyLevel) => (
+            {URGENCY_LEVELS.map((level: UrgencyLevel) => (
               <label key={level} className={optionLabelClass}>
                 <input
                   type="checkbox"
                   checked={needFilters.urgencyLevels.includes(level)}
-                  onChange={() =>
-                    setNeedFilters((prev) => ({
-                      ...prev,
-                      urgencyLevels: toggleValue(prev.urgencyLevels, level),
-                    }))
-                  }
+                  onChange={() => toggleUrgency(level)}
                 />
-                <span>{humanLabel(level)}</span>
+                <span>
+                  {humanLabel(level) + facetSuffix(presentUrgency.has(level))}
+                </span>
               </label>
             ))}
           </div>
@@ -209,19 +203,16 @@ export default function NeedsPage({
         <fieldset>
           <legend className={legendClass}>Response phase</legend>
           <div className="mt-2 space-y-1">
-            {phaseOptions.map((phase: ResponsePhase) => (
+            {RESPONSE_PHASES.map((phase: ResponsePhase) => (
               <label key={phase} className={optionLabelClass}>
                 <input
                   type="checkbox"
                   checked={needFilters.responsePhases.includes(phase)}
-                  onChange={() =>
-                    setNeedFilters((prev) => ({
-                      ...prev,
-                      responsePhases: toggleValue(prev.responsePhases, phase),
-                    }))
-                  }
+                  onChange={() => togglePhase(phase)}
                 />
-                <span>{humanLabel(phase)}</span>
+                <span>
+                  {humanLabel(phase) + facetSuffix(presentPhases.has(phase))}
+                </span>
               </label>
             ))}
           </div>
@@ -235,9 +226,7 @@ export default function NeedsPage({
                 <input
                   type="checkbox"
                   checked={gapStatuses.includes(status)}
-                  onChange={() =>
-                    setGapStatuses((prev) => toggleValue(prev, status))
-                  }
+                  onChange={() => toggleGap(status)}
                 />
                 <span>{gapStatusLabel(status)}</span>
               </label>
@@ -245,6 +234,16 @@ export default function NeedsPage({
           </div>
         </fieldset>
       </div>
+
+      {hasActiveFilters ? (
+        <button
+          type="button"
+          onClick={clearFilters}
+          className="mt-4 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900"
+        >
+          Clear filters
+        </button>
+      ) : null}
 
       <p
         aria-live="polite"
@@ -264,18 +263,10 @@ export default function NeedsPage({
       ) : (
         <div className="mt-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <p className="text-slate-700">
-            No needs match the selected filters. This does not mean there is no
-            need — matching nothing here only means no need in this dataset
-            matches these filters, or the evidence is insufficient to assess a
-            gap.
+            {allViews.length === 0
+              ? "No needs in this dataset. This dataset contains no needs to assess — missing records are not evidence that there is no need."
+              : "No needs match the selected filters. This does not mean there is no need — matching nothing here only means no need in this dataset matches these filters, or the evidence is insufficient to assess a gap. Use “Clear filters” in the filter controls above to see every need again."}
           </p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="mt-4 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900"
-          >
-            Clear filters
-          </button>
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import TrustBadge from "../../components/organizations/TrustBadge";
 import {
@@ -9,17 +9,16 @@ import {
 } from "../../components/organizations/organization-labels";
 import {
   applyOrganizationFilters,
-  createDefaultFilters,
   getCurrentTrustAssessment,
   resolveReferenceInstant,
   sampleDataset,
   type ReferenceInstantInput,
 } from "../../domain";
+import { useOrganizationDiscoveryState } from "./useOrganizationDiscoveryState";
 import type {
   DomainDataset,
   NeedCategory,
   Organization,
-  OrganizationFilters,
   OrganizationType,
   RegionId,
   TrustClassification,
@@ -31,10 +30,10 @@ import {
   TRUST_CLASSIFICATIONS,
 } from "../../domain";
 
-function toggle<T>(list: T[], value: T): T[] {
-  return list.includes(value)
-    ? list.filter((v) => v !== value)
-    : [...list, value];
+/** Full-enum facets (ticket 33, one rule as ticket 31): values absent from
+ * the dataset stay listed and selectable, marked as having no records. */
+function facetSuffix(present: boolean): string {
+  return present ? "" : " (no records in dataset)";
 }
 
 function matchesSearch(org: Organization, query: string): boolean {
@@ -52,9 +51,18 @@ export default function OrganizationsDirectoryPage({
   now?: ReferenceInstantInput;
 }) {
   const referenceInstant = resolveReferenceInstant(now);
-  const defaults = useMemo(() => createDefaultFilters().organizations, []);
-  const [filters, setFilters] = useState<OrganizationFilters>(defaults);
-  const [searchQuery, setSearchQuery] = useState("");
+  // URL-backed discovery state (ticket 33): refresh/share/Back-Forward restore this view.
+  const {
+    state,
+    setSearchQuery,
+    toggleTrust,
+    toggleType,
+    toggleFocus,
+    toggleRegion,
+    clearFilters,
+  } = useOrganizationDiscoveryState();
+  const filters = state.filters;
+  const searchQuery = state.searchQuery;
 
   const published = useMemo(
     () =>
@@ -65,21 +73,30 @@ export default function OrganizationsDirectoryPage({
   const presentFocusAreas = useMemo(() => {
     const present = new Set<NeedCategory>();
     for (const org of published) for (const f of org.focusAreas) present.add(f);
-    return NEED_CATEGORIES.filter((f) => present.has(f));
+    return present;
   }, [published]);
 
   const presentRegions = useMemo(() => {
     const present = new Set<RegionId>();
     for (const org of published)
       for (const r of org.geographicOperations) present.add(r);
-    return REGION_IDS.filter((r) => present.has(r));
+    return present;
   }, [published]);
 
   const presentTypes = useMemo(() => {
     const present = new Set<OrganizationType>();
     for (const org of published) present.add(org.organizationType);
-    return ORGANIZATION_TYPES.filter((t) => present.has(t));
+    return present;
   }, [published]);
+
+  const presentTrust = useMemo(() => {
+    const present = new Set<TrustClassification>();
+    for (const org of published) {
+      const current = getCurrentTrustAssessment(org, dataset.trustAssessments);
+      if (current !== null) present.add(current.classification);
+    }
+    return present;
+  }, [published, dataset.trustAssessments]);
 
   const visible = useMemo(() => {
     const filtered = applyOrganizationFilters(
@@ -107,11 +124,6 @@ export default function OrganizationsDirectoryPage({
     }
     return counts;
   }, [dataset.organizationCrisisRelationships]);
-
-  function clearAll() {
-    setFilters(defaults);
-    setSearchQuery("");
-  }
 
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
@@ -179,15 +191,10 @@ export default function OrganizationsDirectoryPage({
                   <input
                     type="checkbox"
                     checked={filters.trustClassifications.includes(c)}
-                    onChange={() =>
-                      setFilters((f) => ({
-                        ...f,
-                        trustClassifications: toggle(f.trustClassifications, c),
-                      }))
-                    }
+                    onChange={() => toggleTrust(c)}
                     className="h-5 w-5"
                   />
-                  {c}
+                  {c + facetSuffix(presentTrust.has(c))}
                 </label>
               ))}
             </div>
@@ -198,7 +205,7 @@ export default function OrganizationsDirectoryPage({
               Organization type
             </legend>
             <div className="mt-2 space-y-2">
-              {presentTypes.map((t) => (
+              {ORGANIZATION_TYPES.map((t) => (
                 <label
                   key={t}
                   className="flex min-h-11 items-center gap-2 text-base text-slate-800"
@@ -206,15 +213,10 @@ export default function OrganizationsDirectoryPage({
                   <input
                     type="checkbox"
                     checked={filters.organizationTypes.includes(t)}
-                    onChange={() =>
-                      setFilters((f) => ({
-                        ...f,
-                        organizationTypes: toggle(f.organizationTypes, t),
-                      }))
-                    }
+                    onChange={() => toggleType(t)}
                     className="h-5 w-5"
                   />
-                  {organizationTypeLabel(t)}
+                  {organizationTypeLabel(t) + facetSuffix(presentTypes.has(t))}
                 </label>
               ))}
             </div>
@@ -225,7 +227,7 @@ export default function OrganizationsDirectoryPage({
               Focus area
             </legend>
             <div className="mt-2 space-y-2">
-              {presentFocusAreas.map((f) => (
+              {NEED_CATEGORIES.map((f) => (
                 <label
                   key={f}
                   className="flex min-h-11 items-center gap-2 text-base text-slate-800"
@@ -233,15 +235,10 @@ export default function OrganizationsDirectoryPage({
                   <input
                     type="checkbox"
                     checked={filters.focusAreas.includes(f)}
-                    onChange={() =>
-                      setFilters((fState) => ({
-                        ...fState,
-                        focusAreas: toggle(fState.focusAreas, f),
-                      }))
-                    }
+                    onChange={() => toggleFocus(f)}
                     className="h-5 w-5"
                   />
-                  {needCategoryLabel(f)}
+                  {needCategoryLabel(f) + facetSuffix(presentFocusAreas.has(f))}
                 </label>
               ))}
             </div>
@@ -252,7 +249,7 @@ export default function OrganizationsDirectoryPage({
               Geography
             </legend>
             <div className="mt-2 space-y-2">
-              {presentRegions.map((r) => (
+              {REGION_IDS.map((r) => (
                 <label
                   key={r}
                   className="flex min-h-11 items-center gap-2 text-base text-slate-800"
@@ -260,24 +257,19 @@ export default function OrganizationsDirectoryPage({
                   <input
                     type="checkbox"
                     checked={filters.regionIds.includes(r)}
-                    onChange={() =>
-                      setFilters((f) => ({
-                        ...f,
-                        regionIds: toggle(f.regionIds, r),
-                      }))
-                    }
+                    onChange={() => toggleRegion(r)}
                     className="h-5 w-5"
                   />
-                  {regionLabel(r)}
+                  {regionLabel(r) + facetSuffix(presentRegions.has(r))}
                 </label>
               ))}
             </div>
           </fieldset>
 
-          {hasActiveFilters && visible.length > 0 ? (
+          {hasActiveFilters ? (
             <button
               type="button"
-              onClick={clearAll}
+              onClick={clearFilters}
               className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-4 py-2 font-semibold text-teal-900 hover:bg-teal-50"
             >
               Clear search and filters
@@ -297,20 +289,15 @@ export default function OrganizationsDirectoryPage({
                 id="no-organizations-title"
                 className="text-2xl font-bold text-slate-900"
               >
-                No organizations match your search and filters
+                {published.length === 0
+                  ? "No organizations in this dataset"
+                  : "No organizations match your search and filters"}
               </h2>
               <p className="mt-3 max-w-prose text-base text-slate-700">
-                No organizations match the current search and filters. This does
-                not mean no organization is active — try different terms or
-                clear the filters.
+                {published.length === 0
+                  ? "This dataset contains no published organizations. That is a limitation of this dataset — it does not mean no organization is active."
+                  : "No organizations match the current search and filters. This does not mean no organization is active — try different terms or use “Clear search and filters” in the filter controls above."}
               </p>
-              <button
-                type="button"
-                onClick={clearAll}
-                className="mt-5 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900"
-              >
-                Clear search and filters
-              </button>
             </section>
           ) : (
             <ul className="mt-4 space-y-4">

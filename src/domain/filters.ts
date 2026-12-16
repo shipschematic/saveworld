@@ -6,9 +6,11 @@ import type {
   TrustAssessment,
 } from "./schemas";
 import type {
+  AppealType,
   CrisisCategory,
   CrisisStatus,
   NeedCategory,
+  OpportunityStatus,
   OpportunityType,
   OrganizationType,
   ParticipationMode,
@@ -17,7 +19,24 @@ import type {
   TrustClassification,
   UrgencyLevel,
 } from "./enums";
-import { CRISIS_CATEGORIES, CRISIS_STATUSES, REGION_IDS } from "./enums";
+import {
+  APPEAL_TYPES,
+  CRISIS_CATEGORIES,
+  CRISIS_STATUSES,
+  NEED_CATEGORIES,
+  OPPORTUNITY_STATUSES,
+  OPPORTUNITY_TYPES,
+  ORGANIZATION_TYPES,
+  PARTICIPATION_MODES,
+  REGION_IDS,
+  RESPONSE_PHASES,
+  TRUST_CLASSIFICATIONS,
+  URGENCY_LEVELS,
+} from "./enums";
+import {
+  OPPORTUNITY_GAP_STATUSES,
+  type OpportunityGapStatus,
+} from "./opportunity-gap";
 import {
   getCurrentTrustAssessment,
   isTrustAssessmentExpired,
@@ -284,6 +303,441 @@ export function crisisProfileHref(
   return crisisDiscoveryHref(`/crises/${slug}`, sourceParams, {
     crisisId: slug,
   });
+}
+
+/**
+ * Shareable discovery state for the remaining directories (ticket 33),
+ * extending the ticket-31 crisis model comparably. One param vocabulary
+ * per route: q=<text> plus comma-separated enum facets emitted in
+ * canonical enum order; invalid values are ignored on parse and deduped.
+ * Defaults are deleted from the URL (clean URLs). Two surfaces have
+ * non-empty defaults (donate appeal/trust, opportunity status): there an
+ * absent param means the default and a present-but-empty param is an
+ * explicit empty selection, so `appeal=` / `status=` survive serialization.
+ * Entity ids (crisis/organization) are opaque strings: single-id params
+ * and the needs crisis list carry no dataset knowledge in this pure layer.
+ */
+function setOrDeleteParam(next: URLSearchParams, name: string, value: string) {
+  if (value.length > 0) next.set(name, value);
+  else next.delete(name);
+}
+
+/** Text params keep the raw typed value (a trailing space while typing a
+ * multi-word query must survive); all-whitespace deletes the param. */
+function setTextParam(next: URLSearchParams, name: string, value: string) {
+  if (value.trim().length > 0) next.set(name, value);
+  else next.delete(name);
+}
+
+function canonicalEnumList<T extends string>(
+  values: readonly T[],
+  allowed: readonly T[]
+): T[] {
+  return allowed.filter((entry) => values.includes(entry));
+}
+
+function sameEnumValues<T extends string>(
+  values: readonly T[],
+  defaults: readonly T[],
+  allowed: readonly T[]
+): boolean {
+  const a = canonicalEnumList(values, allowed);
+  const b = canonicalEnumList(defaults, allowed);
+  return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+function parseEnumListWithDefault<T extends string>(
+  params: URLSearchParams,
+  name: string,
+  allowed: readonly T[],
+  defaults: readonly T[]
+): T[] {
+  const value = params.get(name);
+  return value === null ? [...defaults] : parseEnumList(value, allowed);
+}
+
+function setEnumParam<T extends string>(
+  next: URLSearchParams,
+  name: string,
+  values: readonly T[],
+  allowed: readonly T[],
+  defaults: readonly T[] | null
+) {
+  if (defaults !== null && sameEnumValues(values, defaults, allowed)) {
+    next.delete(name);
+  } else {
+    next.set(name, canonicalEnumList(values, allowed).join(","));
+  }
+}
+
+/** Comma-separated opaque ids: trimmed, empties dropped, deduped in order. */
+function parseIdList(value: string | null): string[] {
+  if (value === null) return [];
+  const seen = new Set<string>();
+  for (const part of value.split(",")) {
+    const id = part.trim();
+    if (id.length > 0) seen.add(id);
+  }
+  return [...seen];
+}
+
+function parseSingleIdParam(params: URLSearchParams, name: string): string {
+  return params.get(name)?.trim() ?? "";
+}
+
+/** Organizations directory: q, trust, type, focus, region. */
+export const ORGANIZATION_SEARCH_TEXT_PARAM = "q";
+export const ORGANIZATION_TRUST_PARAM = "trust";
+export const ORGANIZATION_TYPE_PARAM = "type";
+export const ORGANIZATION_FOCUS_PARAM = "focus";
+export const ORGANIZATION_REGION_PARAM = "region";
+
+export interface OrganizationDiscoveryState {
+  filters: OrganizationFilters;
+  searchQuery: string;
+}
+
+export function createDefaultOrganizationDiscoveryState(): OrganizationDiscoveryState {
+  return { filters: createDefaultFilters().organizations, searchQuery: "" };
+}
+
+export function organizationDiscoveryStateFromSearchParams(
+  params: URLSearchParams
+): OrganizationDiscoveryState {
+  return {
+    filters: {
+      trustClassifications: parseEnumList(
+        params.get(ORGANIZATION_TRUST_PARAM),
+        TRUST_CLASSIFICATIONS
+      ),
+      organizationTypes: parseEnumList(
+        params.get(ORGANIZATION_TYPE_PARAM),
+        ORGANIZATION_TYPES
+      ),
+      focusAreas: parseEnumList(
+        params.get(ORGANIZATION_FOCUS_PARAM),
+        NEED_CATEGORIES
+      ),
+      regionIds: parseEnumList(
+        params.get(ORGANIZATION_REGION_PARAM),
+        REGION_IDS
+      ),
+    },
+    searchQuery: params.get(ORGANIZATION_SEARCH_TEXT_PARAM) ?? "",
+  };
+}
+
+export function applyOrganizationDiscoveryStateToSearchParams(
+  params: URLSearchParams,
+  state: OrganizationDiscoveryState
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  setTextParam(next, ORGANIZATION_SEARCH_TEXT_PARAM, state.searchQuery);
+  setEnumParam(
+    next,
+    ORGANIZATION_TRUST_PARAM,
+    state.filters.trustClassifications,
+    TRUST_CLASSIFICATIONS,
+    []
+  );
+  setEnumParam(
+    next,
+    ORGANIZATION_TYPE_PARAM,
+    state.filters.organizationTypes,
+    ORGANIZATION_TYPES,
+    []
+  );
+  setEnumParam(
+    next,
+    ORGANIZATION_FOCUS_PARAM,
+    state.filters.focusAreas,
+    NEED_CATEGORIES,
+    []
+  );
+  setEnumParam(
+    next,
+    ORGANIZATION_REGION_PARAM,
+    state.filters.regionIds,
+    REGION_IDS,
+    []
+  );
+  return next;
+}
+
+/** Needs directory: category, urgency, phase, crisis (id list), gap. */
+export const NEED_CATEGORY_PARAM = "category";
+export const NEED_URGENCY_PARAM = "urgency";
+export const NEED_PHASE_PARAM = "phase";
+export const NEED_CRISIS_PARAM = "crisis";
+export const NEED_GAP_PARAM = "gap";
+
+export interface NeedDiscoveryState {
+  filters: NeedFilters;
+  crisisIds: string[];
+  gapStatuses: OpportunityGapStatus[];
+}
+
+export function createDefaultNeedDiscoveryState(): NeedDiscoveryState {
+  return {
+    filters: createDefaultFilters().needs,
+    crisisIds: [],
+    gapStatuses: [],
+  };
+}
+
+export function needDiscoveryStateFromSearchParams(
+  params: URLSearchParams
+): NeedDiscoveryState {
+  return {
+    filters: {
+      categories: parseEnumList(
+        params.get(NEED_CATEGORY_PARAM),
+        NEED_CATEGORIES
+      ),
+      urgencyLevels: parseEnumList(
+        params.get(NEED_URGENCY_PARAM),
+        URGENCY_LEVELS
+      ),
+      responsePhases: parseEnumList(
+        params.get(NEED_PHASE_PARAM),
+        RESPONSE_PHASES
+      ),
+    },
+    crisisIds: parseIdList(params.get(NEED_CRISIS_PARAM)),
+    gapStatuses: parseEnumList(
+      params.get(NEED_GAP_PARAM),
+      OPPORTUNITY_GAP_STATUSES
+    ),
+  };
+}
+
+export function applyNeedDiscoveryStateToSearchParams(
+  params: URLSearchParams,
+  state: NeedDiscoveryState
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  setEnumParam(
+    next,
+    NEED_CATEGORY_PARAM,
+    state.filters.categories,
+    NEED_CATEGORIES,
+    []
+  );
+  setEnumParam(
+    next,
+    NEED_URGENCY_PARAM,
+    state.filters.urgencyLevels,
+    URGENCY_LEVELS,
+    []
+  );
+  setEnumParam(
+    next,
+    NEED_PHASE_PARAM,
+    state.filters.responsePhases,
+    RESPONSE_PHASES,
+    []
+  );
+  setOrDeleteParam(next, NEED_CRISIS_PARAM, state.crisisIds.join(","));
+  setEnumParam(
+    next,
+    NEED_GAP_PARAM,
+    state.gapStatuses,
+    OPPORTUNITY_GAP_STATUSES,
+    []
+  );
+  return next;
+}
+
+/** Donate directory: q, crisis, organization, appeal, trust. */
+export const DONATION_SEARCH_TEXT_PARAM = "q";
+export const DONATION_CRISIS_PARAM = "crisis";
+export const DONATION_ORGANIZATION_PARAM = "organization";
+export const DONATION_APPEAL_TYPE_PARAM = "appeal";
+export const DONATION_TRUST_PARAM = "trust";
+
+export const DEFAULT_DONATION_TRUST_CLASSIFICATIONS: TrustClassification[] = [
+  "VERIFIED",
+  "REVIEWED",
+];
+
+export interface DonationDiscoveryState {
+  searchQuery: string;
+  /** Crisis id, or "" for all crises. */
+  crisisId: string;
+  /** Organization id, or "" for all organizations. */
+  organizationId: string;
+  appealTypes: AppealType[];
+  trustClassifications: TrustClassification[];
+}
+
+export function createDefaultDonationDiscoveryState(): DonationDiscoveryState {
+  return {
+    searchQuery: "",
+    crisisId: "",
+    organizationId: "",
+    appealTypes: [...APPEAL_TYPES],
+    trustClassifications: [...DEFAULT_DONATION_TRUST_CLASSIFICATIONS],
+  };
+}
+
+export function donationDiscoveryStateFromSearchParams(
+  params: URLSearchParams
+): DonationDiscoveryState {
+  const defaults = createDefaultDonationDiscoveryState();
+  return {
+    searchQuery: params.get(DONATION_SEARCH_TEXT_PARAM) ?? "",
+    crisisId: parseSingleIdParam(params, DONATION_CRISIS_PARAM),
+    organizationId: parseSingleIdParam(params, DONATION_ORGANIZATION_PARAM),
+    appealTypes: parseEnumListWithDefault(
+      params,
+      DONATION_APPEAL_TYPE_PARAM,
+      APPEAL_TYPES,
+      defaults.appealTypes
+    ),
+    trustClassifications: parseEnumListWithDefault(
+      params,
+      DONATION_TRUST_PARAM,
+      TRUST_CLASSIFICATIONS,
+      defaults.trustClassifications
+    ),
+  };
+}
+
+export function applyDonationDiscoveryStateToSearchParams(
+  params: URLSearchParams,
+  state: DonationDiscoveryState
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  const defaults = createDefaultDonationDiscoveryState();
+  setTextParam(next, DONATION_SEARCH_TEXT_PARAM, state.searchQuery);
+  setOrDeleteParam(next, DONATION_CRISIS_PARAM, state.crisisId.trim());
+  setOrDeleteParam(
+    next,
+    DONATION_ORGANIZATION_PARAM,
+    state.organizationId.trim()
+  );
+  setEnumParam(
+    next,
+    DONATION_APPEAL_TYPE_PARAM,
+    state.appealTypes,
+    APPEAL_TYPES,
+    defaults.appealTypes
+  );
+  setEnumParam(
+    next,
+    DONATION_TRUST_PARAM,
+    state.trustClassifications,
+    TRUST_CLASSIFICATIONS,
+    defaults.trustClassifications
+  );
+  return next;
+}
+
+/** Opportunities directory: q, type, mode, status, crisis, organization, skill, location. */
+export const OPPORTUNITY_SEARCH_TEXT_PARAM = "q";
+export const OPPORTUNITY_TYPE_PARAM = "type";
+export const OPPORTUNITY_MODE_PARAM = "mode";
+export const OPPORTUNITY_STATUS_PARAM = "status";
+export const OPPORTUNITY_CRISIS_PARAM = "crisis";
+export const OPPORTUNITY_ORGANIZATION_PARAM = "organization";
+export const OPPORTUNITY_SKILL_PARAM = "skill";
+export const OPPORTUNITY_LOCATION_PARAM = "location";
+
+export const DEFAULT_OPPORTUNITY_DIRECTORY_STATUSES: OpportunityStatus[] = [
+  "open",
+];
+
+export interface OpportunityDirectoryDiscoveryState {
+  opportunityTypes: OpportunityType[];
+  participationModes: ParticipationMode[];
+  statuses: OpportunityStatus[];
+  crisisId: string | null;
+  organizationId: string | null;
+  searchQuery: string;
+  skillQuery: string;
+  locationQuery: string;
+}
+
+export function createDefaultOpportunityDirectoryDiscoveryState(): OpportunityDirectoryDiscoveryState {
+  return {
+    opportunityTypes: [],
+    participationModes: [],
+    statuses: [...DEFAULT_OPPORTUNITY_DIRECTORY_STATUSES],
+    crisisId: null,
+    organizationId: null,
+    searchQuery: "",
+    skillQuery: "",
+    locationQuery: "",
+  };
+}
+
+export function opportunityDirectoryDiscoveryStateFromSearchParams(
+  params: URLSearchParams
+): OpportunityDirectoryDiscoveryState {
+  const crisisId = parseSingleIdParam(params, OPPORTUNITY_CRISIS_PARAM);
+  const organizationId = parseSingleIdParam(
+    params,
+    OPPORTUNITY_ORGANIZATION_PARAM
+  );
+  return {
+    opportunityTypes: parseEnumList(
+      params.get(OPPORTUNITY_TYPE_PARAM),
+      OPPORTUNITY_TYPES
+    ),
+    participationModes: parseEnumList(
+      params.get(OPPORTUNITY_MODE_PARAM),
+      PARTICIPATION_MODES
+    ),
+    statuses: parseEnumListWithDefault(
+      params,
+      OPPORTUNITY_STATUS_PARAM,
+      OPPORTUNITY_STATUSES,
+      DEFAULT_OPPORTUNITY_DIRECTORY_STATUSES
+    ),
+    crisisId: crisisId.length > 0 ? crisisId : null,
+    organizationId: organizationId.length > 0 ? organizationId : null,
+    searchQuery: params.get(OPPORTUNITY_SEARCH_TEXT_PARAM) ?? "",
+    skillQuery: params.get(OPPORTUNITY_SKILL_PARAM) ?? "",
+    locationQuery: params.get(OPPORTUNITY_LOCATION_PARAM) ?? "",
+  };
+}
+
+export function applyOpportunityDirectoryDiscoveryStateToSearchParams(
+  params: URLSearchParams,
+  state: OpportunityDirectoryDiscoveryState
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  setTextParam(next, OPPORTUNITY_SEARCH_TEXT_PARAM, state.searchQuery);
+  setEnumParam(
+    next,
+    OPPORTUNITY_TYPE_PARAM,
+    state.opportunityTypes,
+    OPPORTUNITY_TYPES,
+    []
+  );
+  setEnumParam(
+    next,
+    OPPORTUNITY_MODE_PARAM,
+    state.participationModes,
+    PARTICIPATION_MODES,
+    []
+  );
+  setEnumParam(
+    next,
+    OPPORTUNITY_STATUS_PARAM,
+    state.statuses,
+    OPPORTUNITY_STATUSES,
+    DEFAULT_OPPORTUNITY_DIRECTORY_STATUSES
+  );
+  setOrDeleteParam(next, OPPORTUNITY_CRISIS_PARAM, state.crisisId ?? "");
+  setOrDeleteParam(
+    next,
+    OPPORTUNITY_ORGANIZATION_PARAM,
+    state.organizationId ?? ""
+  );
+  setTextParam(next, OPPORTUNITY_SKILL_PARAM, state.skillQuery);
+  setTextParam(next, OPPORTUNITY_LOCATION_PARAM, state.locationQuery);
+  return next;
 }
 
 export function resolveSelectedCrisis<T extends Pick<Crisis, "id" | "slug">>(

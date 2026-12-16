@@ -8,9 +8,12 @@ import OrganizationsDirectoryPage from "./OrganizationsDirectoryPage";
 
 const now = new Date("2026-06-15T12:00:00.000Z");
 
-function renderDirectory(dataset: DomainDataset = sampleDataset) {
+function renderDirectory(
+  dataset: DomainDataset = sampleDataset,
+  route = "/organizations"
+) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[route]}>
       <OrganizationsDirectoryPage dataset={dataset} now={now} />
     </MemoryRouter>
   );
@@ -160,5 +163,45 @@ describe("organization directory", () => {
     expect(
       within(wfpCard as HTMLElement).getByText(/expired/i)
     ).toBeInTheDocument();
+  });
+});
+
+describe("organization directory shareable state (ticket 33)", () => {
+  it("deep link restores search text and trust facet", () => {
+    renderDirectory(sampleDataset, "/organizations?q=world&trust=VERIFIED");
+    expect(
+      screen.getByRole("searchbox", { name: /search organizations by name/i })
+    ).toHaveValue("world");
+    expect(screen.getByRole("checkbox", { name: /^VERIFIED$/ })).toBeChecked();
+    const names = profileLinkNames().join(" | ");
+    expect(names).toContain("World Food Programme");
+    expect(names).toContain("World Health Organization");
+    expect(names).not.toContain("Médecins Sans Frontières");
+  });
+
+  it("ignores invalid facet values; zero-match copy is distinct and panel clear restores all", async () => {
+    const user = userEvent.setup();
+    renderDirectory(
+      sampleDataset,
+      "/organizations?trust=BOGUS,VERIFIED&type=community-group"
+    );
+    expect(profileLinks()).toHaveLength(0);
+    expect(
+      screen.getByText(/No organizations match your search and filters/i)
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: /clear.*(search|filter)/i })
+    );
+    expect(profileLinks()).toHaveLength(5);
+  });
+
+  it("distinguishes no records in dataset from zero matching filters", () => {
+    renderDirectory({ ...sampleDataset, organizations: [] });
+    expect(
+      screen.getByText(/No organizations in this dataset/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/No organizations match your search and filters/i)
+    ).not.toBeInTheDocument();
   });
 });

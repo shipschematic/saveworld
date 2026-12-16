@@ -1,17 +1,30 @@
 import { describe, expect, it } from "vitest";
+import { APPEAL_TYPES } from "./enums";
 import {
   applyCrisisDiscoveryStateToSearchParams,
   applyCrisisFilters,
+  applyDonationDiscoveryStateToSearchParams,
+  applyNeedDiscoveryStateToSearchParams,
   applyNeedFilters,
+  applyOpportunityDirectoryDiscoveryStateToSearchParams,
   applyOpportunityFilters,
+  applyOrganizationDiscoveryStateToSearchParams,
   applyOrganizationFilters,
   clearSelectedCrisis,
   createDefaultCrisisDiscoveryState,
+  createDefaultDonationDiscoveryState,
   createDefaultFilters,
+  createDefaultNeedDiscoveryState,
+  createDefaultOpportunityDirectoryDiscoveryState,
+  createDefaultOrganizationDiscoveryState,
   crisisDiscoveryHref,
   crisisDiscoveryStateFromSearchParams,
   crisisProfileHref,
+  donationDiscoveryStateFromSearchParams,
   getSelectedCrisisIdFromSearchParams,
+  needDiscoveryStateFromSearchParams,
+  opportunityDirectoryDiscoveryStateFromSearchParams,
+  organizationDiscoveryStateFromSearchParams,
   resolveSelectedCrisis,
   selectCrisis,
   type GlobalFilterState,
@@ -494,5 +507,202 @@ describe("crisis discovery hrefs (ticket 32 continuity)", () => {
     expect(crisisDiscoveryHref("/explore", new URLSearchParams())).toBe(
       "/explore"
     );
+  });
+});
+
+describe("shareable organization discovery state (ticket 33)", () => {
+  it("empty params parse to defaults; invalid ignored, deduped, canonical order", () => {
+    expect(
+      organizationDiscoveryStateFromSearchParams(new URLSearchParams())
+    ).toEqual(createDefaultOrganizationDiscoveryState());
+    const state = organizationDiscoveryStateFromSearchParams(
+      new URLSearchParams(
+        "q=world&trust=UNVERIFIED,bogus,VERIFIED,VERIFIED&type=local-organization,international-organization&focus=healthcare,bogus,food-and-nutrition&region=europe,nowhere,africa"
+      )
+    );
+    expect(state.searchQuery).toBe("world");
+    expect(state.filters.trustClassifications).toEqual([
+      "VERIFIED",
+      "UNVERIFIED",
+    ]);
+    expect(state.filters.organizationTypes).toEqual([
+      "international-organization",
+      "local-organization",
+    ]);
+    expect(state.filters.focusAreas).toEqual([
+      "food-and-nutrition",
+      "healthcare",
+    ]);
+    expect(state.filters.regionIds).toEqual(["africa", "europe"]);
+  });
+
+  it("serializes non-defaults, deletes defaults, preserves unrelated params, round-trips", () => {
+    const state = createDefaultOrganizationDiscoveryState();
+    state.searchQuery = "world";
+    state.filters.trustClassifications = ["VERIFIED"];
+    state.filters.regionIds = ["europe"];
+    const params = applyOrganizationDiscoveryStateToSearchParams(
+      new URLSearchParams("other=keep"),
+      state
+    );
+    expect(params.get("q")).toBe("world");
+    expect(params.get("trust")).toBe("VERIFIED");
+    expect(params.get("type")).toBeNull();
+    expect(params.get("region")).toBe("europe");
+    expect(params.get("other")).toBe("keep");
+    expect(organizationDiscoveryStateFromSearchParams(params)).toEqual(state);
+
+    const clean = applyOrganizationDiscoveryStateToSearchParams(
+      new URLSearchParams("q=x&trust=VERIFIED&region=africa"),
+      createDefaultOrganizationDiscoveryState()
+    );
+    expect(clean.get("q")).toBeNull();
+    expect(clean.get("trust")).toBeNull();
+    expect(clean.get("region")).toBeNull();
+  });
+});
+
+describe("shareable need discovery state (ticket 33)", () => {
+  it("empty params parse to defaults; enums canonical, crisis ids deduped in order", () => {
+    expect(needDiscoveryStateFromSearchParams(new URLSearchParams())).toEqual(
+      createDefaultNeedDiscoveryState()
+    );
+    const state = needDiscoveryStateFromSearchParams(
+      new URLSearchParams(
+        "category=healthcare,bogus,food-and-nutrition,healthcare&urgency=low,critical&phase=recovery,immediate&crisis=crisis-2,,crisis-1,crisis-2&gap=insufficient-evidence,under-addressed,bogus"
+      )
+    );
+    expect(state.filters.categories).toEqual([
+      "food-and-nutrition",
+      "healthcare",
+    ]);
+    expect(state.filters.urgencyLevels).toEqual(["critical", "low"]);
+    expect(state.filters.responsePhases).toEqual(["immediate", "recovery"]);
+    expect(state.crisisIds).toEqual(["crisis-2", "crisis-1"]);
+    expect(state.gapStatuses).toEqual([
+      "under-addressed",
+      "insufficient-evidence",
+    ]);
+  });
+
+  it("serializes non-defaults, deletes defaults, round-trips", () => {
+    const state = createDefaultNeedDiscoveryState();
+    state.filters.categories = ["healthcare"];
+    state.crisisIds = ["crisis-2", "crisis-1"];
+    state.gapStatuses = ["insufficient-evidence"];
+    const params = applyNeedDiscoveryStateToSearchParams(
+      new URLSearchParams("other=keep"),
+      state
+    );
+    expect(params.get("category")).toBe("healthcare");
+    expect(params.get("crisis")).toBe("crisis-2,crisis-1");
+    expect(params.get("gap")).toBe("insufficient-evidence");
+    expect(params.get("urgency")).toBeNull();
+    expect(params.get("other")).toBe("keep");
+    expect(needDiscoveryStateFromSearchParams(params)).toEqual(state);
+
+    const clean = applyNeedDiscoveryStateToSearchParams(
+      new URLSearchParams(
+        "category=healthcare&crisis=crisis-1&gap=under-addressed"
+      ),
+      createDefaultNeedDiscoveryState()
+    );
+    expect(clean.toString()).toBe("");
+  });
+});
+
+describe("shareable donation discovery state (ticket 33)", () => {
+  it("absent params mean the non-empty defaults (all appeal types, VERIFIED+REVIEWED)", () => {
+    const state = donationDiscoveryStateFromSearchParams(new URLSearchParams());
+    expect(state).toEqual(createDefaultDonationDiscoveryState());
+    expect(state.appealTypes).toEqual([...APPEAL_TYPES]);
+    expect(state.trustClassifications).toEqual(["VERIFIED", "REVIEWED"]);
+  });
+
+  it("present-but-empty params are explicit empty selections, distinct from defaults", () => {
+    const state = donationDiscoveryStateFromSearchParams(
+      new URLSearchParams("appeal=&trust=")
+    );
+    expect(state.appealTypes).toEqual([]);
+    expect(state.trustClassifications).toEqual([]);
+    const params = applyDonationDiscoveryStateToSearchParams(
+      new URLSearchParams(),
+      state
+    );
+    expect(params.get("appeal")).toBe("");
+    expect(params.get("trust")).toBe("");
+    expect(donationDiscoveryStateFromSearchParams(params)).toEqual(state);
+  });
+
+  it("ignores invalid values, dedupes, canonicalizes; default state deletes appeal/trust", () => {
+    const state = donationDiscoveryStateFromSearchParams(
+      new URLSearchParams(
+        "q=ukraine&crisis=crisis-ukraine-war&organization=org-unhcr&appeal=recovery,bogus,emergency-response,recovery&trust=UNVERIFIED,VERIFIED"
+      )
+    );
+    expect(state.searchQuery).toBe("ukraine");
+    expect(state.crisisId).toBe("crisis-ukraine-war");
+    expect(state.organizationId).toBe("org-unhcr");
+    expect(state.appealTypes).toEqual(["emergency-response", "recovery"]);
+    expect(state.trustClassifications).toEqual(["VERIFIED", "UNVERIFIED"]);
+
+    const clean = applyDonationDiscoveryStateToSearchParams(
+      new URLSearchParams("q=x&appeal=emergency-response&trust=VERIFIED"),
+      createDefaultDonationDiscoveryState()
+    );
+    expect(clean.get("q")).toBeNull();
+    expect(clean.get("appeal")).toBeNull();
+    expect(clean.get("trust")).toBeNull();
+    expect(
+      donationDiscoveryStateFromSearchParams(
+        applyDonationDiscoveryStateToSearchParams(new URLSearchParams(), state)
+      )
+    ).toEqual(state);
+  });
+});
+
+describe("shareable opportunity directory state (ticket 33)", () => {
+  it("absent status means the open-only default; enums canonical with invalid ignored", () => {
+    expect(
+      opportunityDirectoryDiscoveryStateFromSearchParams(new URLSearchParams())
+    ).toEqual(createDefaultOpportunityDirectoryDiscoveryState());
+    const state = opportunityDirectoryDiscoveryStateFromSearchParams(
+      new URLSearchParams(
+        "q=shelter&type=logistics,bogus,remote-volunteering,logistics&mode=hybrid,remote&status=closed,open,bogus,closed&crisis=crisis-1&organization=org-1&skill=clinical&location=remote"
+      )
+    );
+    expect(state.searchQuery).toBe("shelter");
+    expect(state.opportunityTypes).toEqual([
+      "remote-volunteering",
+      "logistics",
+    ]);
+    expect(state.participationModes).toEqual(["remote", "hybrid"]);
+    expect(state.statuses).toEqual(["open", "closed"]);
+    expect(state.crisisId).toBe("crisis-1");
+    expect(state.organizationId).toBe("org-1");
+    expect(state.skillQuery).toBe("clinical");
+    expect(state.locationQuery).toBe("remote");
+  });
+
+  it("present-but-empty status is an explicit no-restriction selection, kept in URL", () => {
+    const state = opportunityDirectoryDiscoveryStateFromSearchParams(
+      new URLSearchParams("status=")
+    );
+    expect(state.statuses).toEqual([]);
+    const params = applyOpportunityDirectoryDiscoveryStateToSearchParams(
+      new URLSearchParams(),
+      state
+    );
+    expect(params.get("status")).toBe("");
+    expect(opportunityDirectoryDiscoveryStateFromSearchParams(params)).toEqual(
+      state
+    );
+
+    const clean = applyOpportunityDirectoryDiscoveryStateToSearchParams(
+      new URLSearchParams("status=closed&q=x"),
+      createDefaultOpportunityDirectoryDiscoveryState()
+    );
+    expect(clean.get("status")).toBeNull();
+    expect(clean.get("q")).toBeNull();
   });
 });

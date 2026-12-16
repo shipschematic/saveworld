@@ -107,7 +107,13 @@ test("MATCH: under-addressed need discovery shows evidence labels, no score", as
   // (unit-asserted in NeedsPage.test.tsx): the filter journey therefore
   // proves the honest empty state — missing evidence is never presented
   // as absence of need — and clear-filters restores the full list.
-  await page.getByLabel(/under-addressed/i).check();
+  // Bounded retry (ticket 31/33 pattern): a pre-hydration click on a
+  // controlled checkbox can be swallowed under load.
+  const underAddressed = page.getByLabel(/under-addressed/i);
+  await expect(async () => {
+    if (!(await underAddressed.isChecked())) await underAddressed.click();
+    await expect(underAddressed).toBeChecked({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByText(/0 needs shown/i)).toBeVisible();
   await expect(
     page.getByText(/No needs match the selected filters/i)

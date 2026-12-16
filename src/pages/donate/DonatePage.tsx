@@ -1,15 +1,15 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import DonationAppealCard from "../../components/donations/DonationAppealCard";
 import {
   applyDonationDiscoveryFilters,
-  createDefaultDonationFilters,
   getEligibleDonationAppealEntries,
 } from "../../components/donations/donation-discovery";
-import type { DonationDiscoveryFilters } from "../../components/donations/donation-discovery";
+import { useDonationDiscoveryState } from "./useDonationDiscoveryState";
 import { appealTypeLabel } from "../../components/organizations/organization-labels";
 import {
   APPEAL_TYPES,
   TRUST_CLASSIFICATIONS,
+  createDefaultDonationDiscoveryState,
   resolveReferenceInstant,
   sampleDataset,
   type ReferenceInstantInput,
@@ -41,10 +41,14 @@ import type {
  * order is neutral alphabetical by operating organization.
  */
 
-function toggle<T>(list: T[], value: T): T[] {
-  return list.includes(value)
-    ? list.filter((v) => v !== value)
-    : [...list, value];
+// Full-enum facets (ticket 33, one rule as ticket 31): values absent from
+// the eligible listing stay listed and selectable, marked as having none.
+function facetSuffix(present: boolean): string {
+  return present ? "" : " (no eligible appeals)";
+}
+
+function sameValues(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value) => b.includes(value));
 }
 
 export default function DonatePage({
@@ -55,8 +59,17 @@ export default function DonatePage({
   now?: ReferenceInstantInput;
 }) {
   const referenceNow = useMemo(() => resolveReferenceInstant(now), [now]);
-  const defaults = useMemo(createDefaultDonationFilters, []);
-  const [filters, setFilters] = useState<DonationDiscoveryFilters>(defaults);
+  // URL-backed discovery state (ticket 33): refresh/share/Back-Forward restore this view.
+  const {
+    state: filters,
+    setSearchQuery,
+    setCrisisId,
+    setOrganizationId,
+    toggleAppealType,
+    toggleTrust,
+    clearFilters,
+  } = useDonationDiscoveryState();
+  const defaults = useMemo(createDefaultDonationDiscoveryState, []);
 
   const entries = useMemo(
     () => getEligibleDonationAppealEntries(dataset, referenceNow),
@@ -95,21 +108,21 @@ export default function DonatePage({
     );
   }, [entries]);
 
-  const presentAppealTypes = useMemo(
-    () =>
-      APPEAL_TYPES.filter((type) =>
-        entries.some((entry) => entry.appeal.appealType === type)
-      ),
-    [entries]
-  );
+  const presentAppealTypes = useMemo(() => {
+    const present = new Set<AppealType>();
+    for (const entry of entries) present.add(entry.appeal.appealType);
+    return present;
+  }, [entries]);
 
-  const presentTrustClassifications = useMemo(
-    () =>
-      TRUST_CLASSIFICATIONS.filter((classification) =>
-        entries.some((entry) => entry.trustClassification === classification)
-      ),
-    [entries]
-  );
+  const presentTrustClassifications = useMemo(() => {
+    const present = new Set<TrustClassification>();
+    for (const entry of entries) {
+      if (entry.trustClassification !== null) {
+        present.add(entry.trustClassification);
+      }
+    }
+    return present;
+  }, [entries]);
 
   const visible = useMemo(
     () => applyDonationDiscoveryFilters(entries, filters),
@@ -120,13 +133,8 @@ export default function DonatePage({
     filters.searchQuery.trim().length > 0 ||
     filters.crisisId !== "" ||
     filters.organizationId !== "" ||
-    filters.appealTypes.length !== defaults.appealTypes.length ||
-    filters.trustClassifications.length !==
-      defaults.trustClassifications.length;
-
-  function clearAll() {
-    setFilters(createDefaultDonationFilters());
-  }
+    !sameValues(filters.appealTypes, defaults.appealTypes) ||
+    !sameValues(filters.trustClassifications, defaults.trustClassifications);
 
   return (
     <div>
@@ -190,12 +198,7 @@ export default function DonatePage({
             id="donation-search"
             type="search"
             value={filters.searchQuery}
-            onChange={(event) =>
-              setFilters((current) => ({
-                ...current,
-                searchQuery: event.target.value,
-              }))
-            }
+            onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search by appeal, purpose, organization, or crisis"
             className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
           />
@@ -211,12 +214,7 @@ export default function DonatePage({
           <select
             id="donation-crisis-filter"
             value={filters.crisisId}
-            onChange={(event) =>
-              setFilters((current) => ({
-                ...current,
-                crisisId: event.target.value,
-              }))
-            }
+            onChange={(event) => setCrisisId(event.target.value)}
             className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
           >
             <option value="">All crises</option>
@@ -238,12 +236,7 @@ export default function DonatePage({
           <select
             id="donation-organization-filter"
             value={filters.organizationId}
-            onChange={(event) =>
-              setFilters((current) => ({
-                ...current,
-                organizationId: event.target.value,
-              }))
-            }
+            onChange={(event) => setOrganizationId(event.target.value)}
             className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
           >
             <option value="">All organizations</option>
@@ -260,7 +253,7 @@ export default function DonatePage({
             Appeal type
           </legend>
           <div className="mt-1 space-y-1">
-            {presentAppealTypes.map((type: AppealType) => (
+            {APPEAL_TYPES.map((type: AppealType) => (
               <label
                 key={type}
                 className="flex min-h-11 items-center gap-2 text-base text-slate-800"
@@ -268,15 +261,11 @@ export default function DonatePage({
                 <input
                   type="checkbox"
                   checked={filters.appealTypes.includes(type)}
-                  onChange={() =>
-                    setFilters((current) => ({
-                      ...current,
-                      appealTypes: toggle(current.appealTypes, type),
-                    }))
-                  }
+                  onChange={() => toggleAppealType(type)}
                   className="h-5 w-5 accent-teal-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
                 />
-                {appealTypeLabel(type)}
+                {appealTypeLabel(type) +
+                  facetSuffix(presentAppealTypes.has(type))}
               </label>
             ))}
           </div>
@@ -287,7 +276,7 @@ export default function DonatePage({
             Trust classification
           </legend>
           <div className="mt-1 space-y-1">
-            {presentTrustClassifications.map(
+            {TRUST_CLASSIFICATIONS.map(
               (classification: TrustClassification) => (
                 <label
                   key={classification}
@@ -298,18 +287,13 @@ export default function DonatePage({
                     checked={filters.trustClassifications.includes(
                       classification
                     )}
-                    onChange={() =>
-                      setFilters((current) => ({
-                        ...current,
-                        trustClassifications: toggle(
-                          current.trustClassifications,
-                          classification
-                        ),
-                      }))
-                    }
+                    onChange={() => toggleTrust(classification)}
                     className="h-5 w-5 accent-teal-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
                   />
-                  {classification}
+                  {classification +
+                    facetSuffix(
+                      presentTrustClassifications.has(classification)
+                    )}
                 </label>
               )
             )}
@@ -323,7 +307,7 @@ export default function DonatePage({
         {hasActiveFilters ? (
           <button
             type="button"
-            onClick={clearAll}
+            onClick={clearFilters}
             className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-4 py-2 font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
           >
             Clear search and filters
@@ -349,6 +333,9 @@ export default function DonatePage({
             longer meet those conditions are withdrawn rather than promoted.
             Missing listings never mean there is no need — check again later or
             browse a crisis or organization profile.
+            {hasActiveFilters
+              ? " Use “Clear search and filters” above to reset the current search and filters."
+              : ""}
           </p>
         </div>
       ) : visible.length === 0 ? (
