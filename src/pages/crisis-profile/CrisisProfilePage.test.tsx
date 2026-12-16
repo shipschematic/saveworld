@@ -1,3 +1,4 @@
+import { stubDatasetFetch } from "../../test/dataset-fetch";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
@@ -282,6 +283,7 @@ describe("crisis profile page", () => {
   });
 
   it("registers the lazy /crises/:slug route in the real app shell", async () => {
+    stubDatasetFetch();
     render(
       <MemoryRouter initialEntries={["/crises/ukraine-war"]}>
         <App />

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("deployed shell renders home with navigation, search entry and footer", async ({
   page,

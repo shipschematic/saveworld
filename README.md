@@ -33,6 +33,34 @@ never collects donations; contributions go directly to official organizations.
 - Node 24
 - pnpm 12
 
+## Data flow: frontend reads the D1-backed API (ticket 13)
+
+Production pages fetch the whole public dataset from
+`GET /v1/dataset` on the Workers read API (ticket 12; D1 `saveworld-db`
+seeded from `src/domain/seed-data.ts`). The response is validated with
+`domainDatasetSchema` before render; pending shows `LoadingState`,
+failure shows `ErrorState` with retry. There is **no fallback to bundled
+sample data** — an API failure never presents stale sample content as
+live (spec §5). Freshness is still assessed client-side at
+`dataset.capturedAt`, identical to the pre-migration behaviour.
+
+- Base URL: `VITE_API_BASE_URL` (see `.env.example`); unset defaults to
+  the deployed worker. Local: `pnpm run dev:api` serves the worker on
+  `http://localhost:8787` — set `VITE_API_BASE_URL=http://localhost:8787`.
+- Parity (ticket 13): live `/v1/dataset` was compared record-for-record
+  against the seed — identical counts and attribution on every
+  collection, except appeals for untrusted organizations, which the
+  server-side visibility rules correctly exclude from public reads
+  (e.g. `appeal-example-collective` for the untrusted example
+  collective). Worker repo tests additionally prove the lossless
+  seed → D1 → schema round trip.
+- E2E stays hermetic: Playwright intercepts `**/v1/dataset` and fulfils
+  it from the seed fixture (`e2e/fixtures.ts`), plus an API-failure
+  spec proving the honest error state.
+- Rollback: redeploy the previous Pages build (the worker/D1 seeding
+  is unchanged and idempotent — `scripts/seed-d1.mjs` upserts);
+  no data migration is needed to roll the frontend back.
+
 ## Commands
 
 | Command                 | Purpose                                            |
@@ -105,8 +133,11 @@ crisis profile (05), organizations (07), donate (10), and impact (11):
 - `validate-dataset.ts` — referential and policy validation
   (`validateDataset` returns issues; empty means valid)
 - `seed-data.ts` — `sampleDataset` (alias `SEED_DATASET`), a
-  `kind: "sample"` curated dataset parsed at import. It is labelled
-  illustrative sample data, never live crisis information. Unknown
+  `kind: "sample"` curated dataset parsed at import. The frontend
+  runtime no longer imports it (ticket 13): it remains the source for
+  worker seeding (`worker/seed.ts`), worker/domain tests, and test
+  fixtures. It is labelled illustrative sample data, never live crisis
+  information. Unknown
   quantities stay `null` with `dataStatus: "unknown"`; missing data is
   never rendered as zero or absence of need. Funds requested, pledged,
   received, and assistance delivered are distinct fields on appeals.

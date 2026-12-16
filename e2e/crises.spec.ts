@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("crisis directory journey: filter, select syncs URL and preview, profile link resolves", async ({
   page,

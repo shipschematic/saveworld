@@ -10,6 +10,9 @@ importers:
       "@react-three/fiber":
         specifier: 9.8.2
         version: 9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      "@tanstack/react-query":
+        specifier: 5.108.7
+        version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
       maplibre-gl:
         specifier: 5.24.2
         version: 5.24.2
@@ -1176,6 +1179,24 @@ packages:
       }
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  "@tanstack/query-core@5.108.7":
+    resolution:
+      {
+        integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==,
+      }
+
+  "@tanstack/react-query@5.108.7":
+    resolution:
+      {
+        integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==,
+      }
+    peerDependencies:
+      "@types/react": ^18 || ^19
+      react: ^18 || ^19
+    peerDependenciesMeta:
+      "@types/react":
+        optional: true
 
   "@testing-library/dom@10.4.2":
     resolution:
@@ -3435,6 +3456,15 @@ snapshots:
       "@tailwindcss/oxide": 4.3.5
       tailwindcss: 4.3.5
       vite: 8.4.4(@types/node@24.10.1)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  "@tanstack/query-core@5.108.7": {}
+
+  "@tanstack/react-query@5.108.7(@types/react@19.3.4)(react@19.3.1)":
+    dependencies:
+      "@tanstack/query-core": 5.108.7
+      react: 19.3.1
+    optionalDependencies:
+      "@types/react": 19.3.4
 
   "@testing-library/dom@10.4.2":
     dependencies:

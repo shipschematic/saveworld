@@ -1,6 +1,8 @@
-import { Suspense, lazy } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Suspense, lazy, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import AppShell from "./components/layout/AppShell";
+import { createAppQueryClient } from "./data/query-client";
 import { ErrorBoundary } from "./components/states/ErrorBoundary";
 import { LoadingState } from "./components/states/States";
 
@@ -67,9 +69,12 @@ function RoutedContent() {
 }
 
 export default function App() {
+  const [queryClient] = useState(createAppQueryClient);
   return (
-    <AppShell>
-      <RoutedContent />
-    </AppShell>
+    <QueryClientProvider client={queryClient}>
+      <AppShell>
+        <RoutedContent />
+      </AppShell>
+    </QueryClientProvider>
   );
 }

@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import App from "./App";
+import { stubDatasetFetch } from "./test/dataset-fetch";
 
 function renderApp(route = "/") {
+  stubDatasetFetch();
   return render(
     <MemoryRouter initialEntries={[route]}>
       <App />

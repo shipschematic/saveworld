@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sampleDataset } from "../domain/seed-data";
 import ExplorePage from "./ExplorePage";
 
 function LocationProbe() {
@@ -12,7 +13,7 @@ function LocationProbe() {
 function renderExplore(route = "/explore") {
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <ExplorePage />
+      <ExplorePage dataset={sampleDataset} />
       <LocationProbe />
     </MemoryRouter>
   );

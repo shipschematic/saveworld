@@ -1,3 +1,4 @@
+import { DatasetGate } from "../../data/useDataset";
 import { useMemo, useState } from "react";
 import DonationAppealCard from "../../components/donations/DonationAppealCard";
 import {
@@ -7,11 +8,7 @@ import {
 } from "../../components/donations/donation-discovery";
 import type { DonationDiscoveryFilters } from "../../components/donations/donation-discovery";
 import { appealTypeLabel } from "../../components/organizations/organization-labels";
-import {
-  APPEAL_TYPES,
-  TRUST_CLASSIFICATIONS,
-  sampleDataset,
-} from "../../domain";
+import { APPEAL_TYPES, TRUST_CLASSIFICATIONS } from "../../domain";
 import type {
   AppealType,
   DomainDataset,
@@ -45,10 +42,27 @@ function toggle<T>(list: T[], value: T): T[] {
 }
 
 export default function DonatePage({
-  dataset = sampleDataset,
+  dataset,
   now,
 }: {
   dataset?: DomainDataset;
+  now?: Date;
+}) {
+  if (dataset) {
+    return <DonateContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <DonateContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function DonateContent({
+  dataset,
+  now,
+}: {
+  dataset: DomainDataset;
   now?: Date;
 }) {
   const referenceNow = useMemo(

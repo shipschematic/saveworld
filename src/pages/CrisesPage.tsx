@@ -1,3 +1,4 @@
+import { DatasetGate } from "../data/useDataset";
 import { Suspense, lazy, useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -6,7 +7,6 @@ import {
   createDefaultFilters,
   getAttributionFreshness,
   resolveSelectedCrisis,
-  sampleDataset,
   selectCrisis,
   selectedCrisisFromSearchParams,
 } from "../domain/index";
@@ -15,6 +15,7 @@ import type {
   CrisisCategory,
   CrisisFilters as CrisisFilterValues,
   CrisisStatus,
+  DomainDataset,
   RegionId,
   SelectedCrisisState,
 } from "../domain/index";
@@ -66,7 +67,30 @@ function toggleValue<T>(values: readonly T[], value: T): T[] {
     : [...values, value];
 }
 
-export default function CrisesPage({ now }: { now?: Date | string }) {
+export default function CrisesPage({
+  dataset,
+  now,
+}: {
+  dataset?: DomainDataset;
+  now?: Date | string;
+}) {
+  if (dataset) {
+    return <CrisesContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <CrisesContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function CrisesContent({
+  dataset,
+  now,
+}: {
+  dataset: DomainDataset;
+  now?: Date | string;
+}) {
   const nowValue = now ?? new Date();
   const [searchParams, setSearchParams] = useSearchParams();
   const [crisisFilters, setCrisisFilters] = useState<CrisisFilterValues>(
@@ -85,22 +109,25 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
     () => selectedCrisisFromSearchParams(new URLSearchParams(searchParams)),
     [searchParams]
   );
-  const selectedCrisis = resolveSelectedCrisis(
-    selectedState,
-    sampleDataset.crises
-  );
+  const selectedCrisis = resolveSelectedCrisis(selectedState, dataset.crises);
   const unresolvedSelection =
     selectedState.crisisId !== null && selectedCrisis === null;
 
   const filteredCrises = useMemo(
     () =>
-      filterCrisesForDirectory(sampleDataset, {
+      filterCrisesForDirectory(dataset, {
         crisisFilters,
         searchQuery,
         openOpportunitiesOnly,
         underAddressedOnly,
       }),
-    [crisisFilters, searchQuery, openOpportunitiesOnly, underAddressedOnly]
+    [
+      dataset,
+      crisisFilters,
+      searchQuery,
+      openOpportunitiesOnly,
+      underAddressedOnly,
+    ]
   );
 
   const visibleMarkerCount = useMemo(
@@ -112,8 +139,8 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
   );
 
   const sourceNameById = useMemo(
-    () => new Map(sampleDataset.sources.map((s) => [s.id, s.name])),
-    []
+    () => new Map(dataset.sources.map((s) => [s.id, s.name])),
+    [dataset]
   );
   const sourceNamesFor = useCallback(
     (crisis: Crisis) =>
@@ -192,12 +219,12 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
           directory below. Both surfaces share the same filters and selection;
           the directory works without the map, globe, or WebGL.
         </p>
-        {sampleDataset.kind === "sample" ? (
+        {dataset.kind === "sample" ? (
           <p
             role="note"
             className="mt-4 max-w-prose rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-slate-800"
           >
-            {sampleDataset.label}
+            {dataset.label}
           </p>
         ) : null}
       </header>
@@ -398,8 +425,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
         />
 
         <p aria-live="polite" className="text-base text-slate-800">
-          Showing {filteredCrises.length} of {sampleDataset.crises.length}{" "}
-          crises
+          Showing {filteredCrises.length} of {dataset.crises.length} crises
         </p>
 
         {filteredCrises.length === 0 ? (
@@ -426,7 +452,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
                   selected={selectedCrisis?.id === crisis.id}
                   hasOpenOpportunity={crisisHasOpenOpportunity(
                     crisis.id,
-                    sampleDataset.opportunities
+                    dataset.opportunities
                   )}
                   onToggleSelected={handleToggleSelectedFromList}
                 />

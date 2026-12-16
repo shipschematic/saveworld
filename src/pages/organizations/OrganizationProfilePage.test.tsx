@@ -1,3 +1,4 @@
+import { stubDatasetFetch } from "../../test/dataset-fetch";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
@@ -185,6 +186,7 @@ describe("organization profile", () => {
   });
 
   it("app route /organizations/:slug renders profile, unknown slug renders not-found", async () => {
+    stubDatasetFetch();
     const { unmount } = render(
       <MemoryRouter initialEntries={["/organizations/world-food-programme"]}>
         <App />
@@ -198,6 +200,7 @@ describe("organization profile", () => {
     ).toBeInTheDocument();
     unmount();
 
+    stubDatasetFetch();
     render(
       <MemoryRouter initialEntries={["/organizations/does-not-exist"]}>
         <App />

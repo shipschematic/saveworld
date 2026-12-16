@@ -1,3 +1,4 @@
+import { DatasetGate } from "../../data/useDataset";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import AttributionLine from "../../components/stories/AttributionLine";
@@ -11,7 +12,6 @@ import {
 } from "../../components/stories/story-labels";
 import {
   getAttributionFreshness,
-  sampleDataset,
   type DomainDataset,
   type ImpactRecord,
   type ImpactVerificationStatus,
@@ -67,10 +67,27 @@ function verificationNote(
 }
 
 export default function ImpactPage({
-  dataset = sampleDataset,
+  dataset,
   now,
 }: {
   dataset?: DomainDataset;
+  now?: string;
+}) {
+  if (dataset) {
+    return <ImpactContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <ImpactContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function ImpactContent({
+  dataset,
+  now,
+}: {
+  dataset: DomainDataset;
   now?: string;
 }) {
   const referenceNow = now ?? dataset.capturedAt;

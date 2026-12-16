@@ -1,3 +1,4 @@
+import { DatasetGate } from "../../data/useDataset";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import AttributionLine from "../../components/stories/AttributionLine";
@@ -8,11 +9,7 @@ import {
   formatDate,
   freshnessLabel,
 } from "../../components/stories/story-labels";
-import {
-  getAttributionFreshness,
-  sampleDataset,
-  type DomainDataset,
-} from "../../domain";
+import { getAttributionFreshness, type DomainDataset } from "../../domain";
 
 /**
  * Stories listing (ticket 10, spec §§3.8, 4.4H, 4.5, 4.13).
@@ -30,10 +27,27 @@ const staleBadgeClass =
   "inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900";
 
 export default function StoriesPage({
-  dataset = sampleDataset,
+  dataset,
   now,
 }: {
   dataset?: DomainDataset;
+  now?: string;
+}) {
+  if (dataset) {
+    return <StoriesContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <StoriesContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function StoriesContent({
+  dataset,
+  now,
+}: {
+  dataset: DomainDataset;
   now?: string;
 }) {
   const referenceNow = now ?? dataset.capturedAt;

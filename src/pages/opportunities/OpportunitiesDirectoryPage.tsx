@@ -1,10 +1,10 @@
+import { DatasetGate } from "../../data/useDataset";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   OPPORTUNITY_STATUSES,
   OPPORTUNITY_TYPES,
   PARTICIPATION_MODES,
-  sampleDataset,
 } from "../../domain";
 import type { DomainDataset } from "../../domain";
 import { getCurrentTrustAssessment } from "../../domain";
@@ -32,10 +32,24 @@ function sameValues(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
-export default function OpportunitiesDirectoryPage({
-  dataset = sampleDataset,
+export default function OpportunitiesDirectoryPage({ dataset, now }: Props) {
+  if (dataset) {
+    return <OpportunitiesDirectoryContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <OpportunitiesDirectoryContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function OpportunitiesDirectoryContent({
+  dataset,
   now = new Date(),
-}: Props) {
+}: {
+  dataset: DomainDataset;
+  now?: Date;
+}) {
   const [filters, setFilters] = useState<OpportunityDirectoryFilters>(() =>
     createDefaultOpportunityDirectoryFilters()
   );

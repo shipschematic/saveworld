@@ -1,3 +1,4 @@
+import { DatasetGate } from "../../data/useDataset";
 import { Link, useParams } from "react-router-dom";
 import TrustBadge from "../../components/organizations/TrustBadge";
 import {
@@ -20,7 +21,6 @@ import {
   isEligibleDonationDestination,
   isTrustAssessmentExpired,
   isTrustedDonationOrganization,
-  sampleDataset,
 } from "../../domain";
 import type {
   DomainDataset,
@@ -106,10 +106,27 @@ function DefinitionList({ items }: { items: Array<[string, string]> }) {
 }
 
 export default function OrganizationProfilePage({
-  dataset = sampleDataset,
-  now = new Date(),
+  dataset,
+  now,
 }: {
   dataset?: DomainDataset;
+  now?: Date;
+}) {
+  if (dataset) {
+    return <OrganizationProfileContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <OrganizationProfileContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function OrganizationProfileContent({
+  dataset,
+  now = new Date(),
+}: {
+  dataset: DomainDataset;
   now?: Date;
 }) {
   const { slug } = useParams();

@@ -1,3 +1,4 @@
+import { DatasetGate } from "../../data/useDataset";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import TrustBadge from "../../components/organizations/TrustBadge";
@@ -11,7 +12,6 @@ import {
   applyOrganizationFilters,
   createDefaultFilters,
   getCurrentTrustAssessment,
-  sampleDataset,
 } from "../../domain";
 import type {
   DomainDataset,
@@ -43,10 +43,27 @@ function matchesSearch(org: Organization, query: string): boolean {
 }
 
 export default function OrganizationsDirectoryPage({
-  dataset = sampleDataset,
-  now = new Date(),
+  dataset,
+  now,
 }: {
   dataset?: DomainDataset;
+  now?: Date;
+}) {
+  if (dataset) {
+    return <OrganizationsDirectoryContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <OrganizationsDirectoryContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function OrganizationsDirectoryContent({
+  dataset,
+  now = new Date(),
+}: {
+  dataset: DomainDataset;
   now?: Date;
 }) {
   const defaults = useMemo(() => createDefaultFilters().organizations, []);

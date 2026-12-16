@@ -1,3 +1,4 @@
+import { DatasetGate } from "../../data/useDataset";
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -7,7 +8,6 @@ import {
   isEligibleDonationDestination,
   isTrustedDonationOrganization,
   resolveSelectedCrisis,
-  sampleDataset,
   selectedCrisisFromSearchParams,
   type Attribution,
   type DomainDataset,
@@ -126,10 +126,27 @@ const staleBadgeClass =
   "inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900";
 
 export default function CrisisProfilePage({
-  dataset = sampleDataset,
+  dataset,
   now,
 }: {
   dataset?: DomainDataset;
+  now?: string;
+}) {
+  if (dataset) {
+    return <CrisisProfileContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <CrisisProfileContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function CrisisProfileContent({
+  dataset,
+  now,
+}: {
+  dataset: DomainDataset;
   now?: string;
 }) {
   const { slug } = useParams();

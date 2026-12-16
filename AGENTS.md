@@ -51,6 +51,9 @@ into the production foundation without an explicit decision.
 - `pnpm run preview` — preview the production build locally
 - `pnpm run deploy:pages` — build and deploy `dist/` to Cloudflare Pages
   project `saveworld` with Wrangler
+- `VITE_API_BASE_URL` (see `.env.example`) — base URL of the D1-backed
+  Workers read API the frontend fetches `GET /v1/dataset` from; unset
+  defaults to the deployed worker. Local: `pnpm run dev:api` + `:8787`
 
 ## Pre-commit
 

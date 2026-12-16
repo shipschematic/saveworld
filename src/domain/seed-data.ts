@@ -1385,7 +1385,7 @@ const rawDataset: DomainDataset = {
  * rather than rendering invented structure downstream.
  */
 export const sampleDataset: DomainDataset =
-  domainDatasetSchema.parse(rawDataset);
+  /*@__PURE__*/ domainDatasetSchema.parse(rawDataset);
 
 /** Alias for later tickets that prefer a SEED_* name. */
 export const SEED_DATASET = sampleDataset;

@@ -1,3 +1,4 @@
+import { DatasetGate } from "../data/useDataset";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -5,10 +6,10 @@ import {
   applyCrisisFilters,
   createDefaultFilters,
   resolveSelectedCrisis,
-  sampleDataset,
   selectCrisis,
   selectedCrisisFromSearchParams,
   type Crisis,
+  type DomainDataset,
 } from "../domain/index";
 import CrisisList from "../components/globe/CrisisList";
 import CrisisPreview from "../components/globe/CrisisPreview";
@@ -26,19 +27,29 @@ type SelectionSource = "globe" | "directory";
  * sync without an account. Sample seed data is labelled as sample and
  * freshness is assessed at dataset capture time — stale stays stale.
  */
-export default function ExplorePage() {
+export default function ExplorePage({
+  dataset,
+}: { dataset?: DomainDataset } = {}) {
+  if (dataset) {
+    return <ExploreContent dataset={dataset} />;
+  }
+  return (
+    <DatasetGate>{(data) => <ExploreContent dataset={data} />}</DatasetGate>
+  );
+}
+
+function ExploreContent({ dataset }: { dataset: DomainDataset }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const crises = useMemo(
-    () =>
-      applyCrisisFilters(sampleDataset.crises, createDefaultFilters().crises),
-    []
+    () => applyCrisisFilters(dataset.crises, createDefaultFilters().crises),
+    [dataset]
   );
   const sourcesById = useMemo(
-    () => new Map(sampleDataset.sources.map((source) => [source.id, source])),
-    []
+    () => new Map(dataset.sources.map((source) => [source.id, source])),
+    [dataset]
   );
-  const referenceDate = sampleDataset.capturedAt;
+  const referenceDate = dataset.capturedAt;
 
   const selectedState = selectedCrisisFromSearchParams(searchParams);
   const selectedCrisis = resolveSelectedCrisis(selectedState, crises) ?? null;
@@ -73,7 +84,7 @@ export default function ExplorePage() {
         role="note"
         className="mt-3 max-w-prose border border-amber-600 bg-amber-50 px-3 py-2 text-sm text-amber-950"
       >
-        {sampleDataset.label} Freshness below is assessed at sample capture (
+        {dataset.label} Freshness below is assessed at sample capture (
         {new Intl.DateTimeFormat("en-GB", {
           day: "numeric",
           month: "long",

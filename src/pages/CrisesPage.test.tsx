@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Crisis } from "../domain/index";
+import { sampleDataset } from "../domain/seed-data";
 
 const mapState = vi.hoisted(() => ({ throwOnRender: false }));
 
@@ -47,7 +48,10 @@ function renderPage(route = "/crises") {
   return render(
     <MemoryRouter initialEntries={[route]}>
       <Routes>
-        <Route path="/crises" element={<CrisesPage now={NOW} />} />
+        <Route
+          path="/crises"
+          element={<CrisesPage now={NOW} dataset={sampleDataset} />}
+        />
         <Route
           path="/crises/:slug"
           element={<div>crisis profile placeholder</div>}

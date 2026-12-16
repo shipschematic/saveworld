@@ -1,3 +1,4 @@
+import { DatasetGate } from "../../data/useDataset";
 import { useMemo, useState } from "react";
 import {
   NEED_CATEGORIES,
@@ -5,7 +6,6 @@ import {
   URGENCY_LEVELS,
   applyNeedFilters,
   createDefaultFilters,
-  sampleDataset,
   type DomainDataset,
   type NeedCategory,
   type NeedFilters,
@@ -37,10 +37,24 @@ function toggleValue<T>(values: readonly T[], value: T): T[] {
     : [...values, value];
 }
 
-export default function NeedsPage({
-  dataset = sampleDataset,
+export default function NeedsPage({ dataset, now }: NeedsPageProps) {
+  if (dataset) {
+    return <NeedsContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <NeedsContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function NeedsContent({
+  dataset,
   now: nowProp,
-}: NeedsPageProps) {
+}: {
+  dataset: DomainDataset;
+  now?: string;
+}) {
   const now = nowProp ?? dataset.capturedAt;
 
   const [needFilters, setNeedFilters] = useState<NeedFilters>(

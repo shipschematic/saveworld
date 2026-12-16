@@ -1,5 +1,5 @@
+import { DatasetGate } from "../../data/useDataset";
 import { Link, useParams } from "react-router-dom";
-import { sampleDataset } from "../../domain";
 import type { DomainDataset } from "../../domain";
 import { getCurrentTrustAssessment } from "../../domain";
 import TrustBadge from "../../components/organizations/TrustBadge";
@@ -21,10 +21,24 @@ interface Props {
   now?: Date;
 }
 
-export default function OpportunityDetailPage({
-  dataset = sampleDataset,
+export default function OpportunityDetailPage({ dataset, now }: Props) {
+  if (dataset) {
+    return <OpportunityDetailContent dataset={dataset} now={now} />;
+  }
+  return (
+    <DatasetGate>
+      {(data) => <OpportunityDetailContent dataset={data} now={now} />}
+    </DatasetGate>
+  );
+}
+
+function OpportunityDetailContent({
+  dataset,
   now = new Date(),
-}: Props) {
+}: {
+  dataset: DomainDataset;
+  now?: Date;
+}) {
   const { slug } = useParams();
   const opportunity = dataset.opportunities.find((opp) => opp.slug === slug);
 
