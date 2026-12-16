@@ -34,7 +34,7 @@ export default function OpportunityApplicationCallout({
             href={opportunity.applicationUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center rounded-md bg-emerald-800 px-4 font-medium text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+            className="inline-flex min-h-11 items-center rounded-md bg-emerald-800 px-4 font-medium text-on-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
           >
             Apply through {organization.name} (external)
           </a>
@@ -55,16 +55,16 @@ export default function OpportunityApplicationCallout({
   }
 
   return (
-    <div className="mt-4 rounded-md border border-slate-300 bg-slate-50 p-4">
-      <p className="font-medium text-slate-900">
+    <div className="mt-4 rounded-md border border-line-strong bg-neutral-bg p-4">
+      <p className="font-medium text-ink-soft">
         Applications are not currently open through this listing:
       </p>
-      <ul className="mt-1 list-disc pl-5 text-sm text-slate-800">
+      <ul className="mt-1 list-disc pl-5 text-sm text-body-strong">
         {access.reasons.map((reason) => (
           <li key={reason}>{reason}</li>
         ))}
       </ul>
-      <p className="mt-2 text-sm text-slate-700">
+      <p className="mt-2 text-sm text-body">
         {lastCheckedLine}. Availability can change; check again later or contact
         the organization through its official profile.
       </p>

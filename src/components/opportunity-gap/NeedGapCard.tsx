@@ -27,16 +27,16 @@ import {
 import type { NeedGapView } from "./gap-view";
 
 const CHIP_CLASS: Record<string, string> = {
-  "under-addressed": "bg-amber-100 text-amber-900 ring-amber-300",
+  "under-addressed": "bg-stale-bg text-stale-text ring-amber-300",
   "sufficient-evidence": "bg-emerald-100 text-emerald-900 ring-emerald-300",
-  "insufficient-evidence": "bg-slate-100 text-slate-800 ring-slate-300",
+  "insufficient-evidence": "bg-slate-100 text-body-strong ring-line-strong",
 };
 
 const chipClass =
   "inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold ring-1";
 
-const dimensionTermClass = "font-semibold text-slate-900";
-const subHeadingClass = "text-base font-semibold text-slate-900";
+const dimensionTermClass = "font-semibold text-ink-soft";
+const subHeadingClass = "text-base font-semibold text-ink-soft";
 
 function FundingPanel({
   view,
@@ -49,7 +49,7 @@ function FundingPanel({
     return (
       <div className="mt-4">
         <h3 className={subHeadingClass}>Resources</h3>
-        <p className="mt-1 text-sm text-slate-700">
+        <p className="mt-1 text-sm text-body">
           No reliable funding figures are documented for appeals linked to this
           crisis in this dataset. A derived funding comparison is shown only
           where reliable figures exist.
@@ -75,12 +75,12 @@ function FundingPanel({
           received.amount < requested.amount;
         return (
           <div key={appeal.id} className="mt-2">
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-body">
               <strong>{appeal.title}</strong> (
               {appealStatusLabel(appeal.status)})
             </p>
             {appeal.attribution.sourceIds.length > 0 ? (
-              <p className="mt-1 text-sm text-slate-700">
+              <p className="mt-1 text-sm text-body">
                 Appeal source(s):{" "}
                 {appeal.attribution.sourceIds.map((sourceId) => {
                   const source = sourcesById.get(sourceId);
@@ -89,7 +89,7 @@ function FundingPanel({
                       <Link
                         to={`/sources#source-${sourceId}`}
                         aria-label={`${source.name} source record`}
-                        className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-900"
+                        className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
                       >
                         {source.name}
                       </Link>{" "}
@@ -104,7 +104,7 @@ function FundingPanel({
                 })}
               </p>
             ) : null}
-            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-body">
               <li>Funds requested: {formatMoney(appeal.funding.requested)}</li>
               <li>Funds pledged: {formatMoney(appeal.funding.pledged)}</li>
               <li>Funds received: {formatMoney(appeal.funding.received)}</li>
@@ -118,7 +118,7 @@ function FundingPanel({
               </li>
             </ul>
             {showGapSentence ? (
-              <p className="mt-1 text-sm text-slate-700">
+              <p className="mt-1 text-sm text-body">
                 Derived comparison: for this appeal, documented funds received
                 are less than documented funds requested. This derived
                 comparison uses only the two reliable figures above; pledged
@@ -129,7 +129,7 @@ function FundingPanel({
         );
       })}
       {anyPledgedReliable ? (
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-sm text-body">
           Funds pledged are shown separately and are not counted as received or
           as assistance delivered.
         </p>
@@ -156,20 +156,20 @@ export default function NeedGapCard({
   return (
     <article
       id={need.id}
-      className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+      className="rounded-xl border border-line bg-surface p-6 shadow-sm"
     >
-      <h2 className="text-xl font-bold text-slate-900">
+      <h2 className="text-xl font-bold text-ink-soft">
         {humanLabel(need.category)} — {crisis.name}
       </h2>
       <p className="mt-1">
         <Link
           to={`/crises/${crisis.slug}`}
-          className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-900"
+          className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
         >
           Crisis profile: {crisis.name}
         </Link>
       </p>
-      <p className="mt-3 text-slate-700">{need.description}</p>
+      <p className="mt-3 text-body">{need.description}</p>
 
       <p className="mt-4">
         <span
@@ -178,13 +178,13 @@ export default function NeedGapCard({
           {gapStatusLabel(assessment.status)}
         </span>
       </p>
-      <p className="mt-2 text-sm text-slate-700">
+      <p className="mt-2 text-sm text-body">
         {gapStatusExplanation(assessment.status)}
       </p>
 
       <div className="mt-5">
         <h3 className={subHeadingClass}>Directly reported evidence</h3>
-        <p className="mt-1 text-sm text-slate-700">
+        <p className="mt-1 text-sm text-body">
           The quantities and documented response below are as reported in the
           source record for this need. Unknown means not reliably reported —
           never zero, never no need, and never no response.
@@ -194,11 +194,11 @@ export default function NeedGapCard({
       <dl className="mt-5 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
         <div>
           <dt className={dimensionTermClass}>Crisis:</dt>
-          <dd className="text-slate-700">{crisis.name}</dd>
+          <dd className="text-body">{crisis.name}</dd>
         </div>
         <div>
           <dt className={dimensionTermClass}>Crisis severity:</dt>
-          <dd className="text-slate-700">
+          <dd className="text-body">
             {humanLabel(crisis.severity.level)} (confidence{" "}
             {confidenceText(crisis.severity.confidence)}) —{" "}
             {crisis.severity.basis}
@@ -206,7 +206,7 @@ export default function NeedGapCard({
         </div>
         <div>
           <dt className={dimensionTermClass}>Crisis status (deterioration):</dt>
-          <dd className="text-slate-700">
+          <dd className="text-body">
             {humanLabel(crisis.status)}
             {crisis.lastSignificantDevelopmentAt
               ? ` · latest significant development ${formatDate(
@@ -217,42 +217,40 @@ export default function NeedGapCard({
         </div>
         <div>
           <dt className={dimensionTermClass}>Need category:</dt>
-          <dd className="text-slate-700">{humanLabel(need.category)}</dd>
+          <dd className="text-body">{humanLabel(need.category)}</dd>
         </div>
         <div>
           <dt className={dimensionTermClass}>Urgency:</dt>
-          <dd className="text-slate-700">{humanLabel(need.urgencyLevel)}</dd>
+          <dd className="text-body">{humanLabel(need.urgencyLevel)}</dd>
         </div>
         <div>
           <dt className={dimensionTermClass}>Response phase:</dt>
-          <dd className="text-slate-700">{humanLabel(need.responsePhase)}</dd>
+          <dd className="text-body">{humanLabel(need.responsePhase)}</dd>
         </div>
         <div>
           <dt className={dimensionTermClass}>
             Geographic scope (accessibility context):
           </dt>
-          <dd className="text-slate-700">
+          <dd className="text-body">
             {need.geographicScope} Accessibility is not separately assessed in
             this record.
           </dd>
         </div>
         <div>
           <dt className={dimensionTermClass}>Reported quantity (scale):</dt>
-          <dd className="text-slate-700">
-            {formatQuantity(need.reportedQuantity)}
-          </dd>
+          <dd className="text-body">{formatQuantity(need.reportedQuantity)}</dd>
         </div>
         <div>
           <dt className={dimensionTermClass}>
             Unmet need — reported unmet requirement:
           </dt>
-          <dd className="text-slate-700">
+          <dd className="text-body">
             {formatQuantity(need.reportedUnmetRequirement)}
           </dd>
         </div>
         <div>
           <dt className={dimensionTermClass}>Documented response:</dt>
-          <dd className="text-slate-700">
+          <dd className="text-body">
             {coverageLabel(need.documentedResponse.coverageStatus)} (confidence{" "}
             {confidenceText(need.documentedResponse.confidence)}){" — "}
             {need.documentedResponse.description}
@@ -260,7 +258,7 @@ export default function NeedGapCard({
         </div>
         <div>
           <dt className={dimensionTermClass}>Confidence:</dt>
-          <dd className="text-slate-700">
+          <dd className="text-body">
             unmet requirement{" "}
             {confidenceText(need.reportedUnmetRequirement.confidence)};
             documented response{" "}
@@ -270,11 +268,11 @@ export default function NeedGapCard({
         </div>
         <div>
           <dt className={dimensionTermClass}>Freshness:</dt>
-          <dd className="text-slate-700">{freshnessLabel(freshness)}</dd>
+          <dd className="text-body">{freshnessLabel(freshness)}</dd>
         </div>
         <div>
           <dt className={dimensionTermClass}>Assessment last updated:</dt>
-          <dd className="text-slate-700">
+          <dd className="text-body">
             {formatDate(need.attribution.reviewedAt)}
           </dd>
         </div>
@@ -282,14 +280,14 @@ export default function NeedGapCard({
 
       <div className="mt-5">
         <h3 className={subHeadingClass}>Derived Opportunity Gap assessment</h3>
-        <p className="mt-1 text-sm text-slate-700">
+        <p className="mt-1 text-sm text-body">
           <strong>{GAP_EVIDENCE_KIND_LABELS[evidenceKind]}</strong> —{" "}
           {gapEvidenceKindExplanation(evidenceKind)}
         </p>
-        <p className="mt-3 text-sm font-semibold text-slate-900">
+        <p className="mt-3 text-sm font-semibold text-ink-soft">
           Assessment reasons
         </p>
-        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-body">
           {assessment.reasonCodes.map((code) => (
             <li key={code}>
               <span>{reasonCodeLabel(code)}</span>{" "}
@@ -300,7 +298,7 @@ export default function NeedGapCard({
           ))}
         </ul>
         {missingItems.length > 0 ? (
-          <p className="mt-2 text-sm text-slate-700">
+          <p className="mt-2 text-sm text-body">
             <strong>What&apos;s missing:</strong> {missingItems.join("; ")}.
           </p>
         ) : null}
@@ -308,12 +306,12 @@ export default function NeedGapCard({
 
       <div className="mt-5">
         <h3 className={subHeadingClass}>Evidence behind this assessment</h3>
-        <p className="mt-1 text-sm text-slate-700">
+        <p className="mt-1 text-sm text-body">
           Attribution for the reported quantities and documented response above.
           Open a source record to inspect its publisher, dates, and reliability
           classification.
         </p>
-        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-body">
           {need.attribution.sourceIds.map((sourceId) => {
             const source = sourcesById.get(sourceId);
             return (
@@ -324,7 +322,7 @@ export default function NeedGapCard({
                     <Link
                       to={`/sources#source-${sourceId}`}
                       aria-label={`${source.name} source record`}
-                      className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-900"
+                      className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
                     >
                       {source.name}
                     </Link>{" "}
@@ -359,11 +357,11 @@ export default function NeedGapCard({
               <li key={entry.organization.id}>
                 <Link
                   to={`/organizations/${entry.organization.slug}`}
-                  className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-900"
+                  className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
                 >
                   {entry.organization.name}
                 </Link>{" "}
-                <span className="text-slate-600">
+                <span className="text-muted">
                   (
                   {entry.source === "need-record"
                     ? "documented in this need's response record"
@@ -374,7 +372,7 @@ export default function NeedGapCard({
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-slate-700">
+          <p className="mt-1 text-sm text-body">
             No organizations are documented as responding to this need in this
             dataset. That does not mean no organization is responding.
           </p>
@@ -385,7 +383,7 @@ export default function NeedGapCard({
         <h3 className={subHeadingClass}>Opportunities</h3>
         {view.openOpportunities.length > 0 ? (
           <>
-            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-body">
               {view.openOpportunities.map((opportunity) => (
                 <li key={opportunity.id}>{opportunity.title}</li>
               ))}
@@ -393,14 +391,14 @@ export default function NeedGapCard({
             <p className="mt-2">
               <Link
                 to={`/opportunities?crisis=${crisis.id}`}
-                className="font-medium text-teal-800 underline underline-offset-2 hover:text-teal-900"
+                className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
               >
                 View opportunities for this crisis
               </Link>
             </p>
           </>
         ) : (
-          <p className="mt-1 text-sm text-slate-700">
+          <p className="mt-1 text-sm text-body">
             No open opportunities are documented for this crisis in this
             dataset.
           </p>

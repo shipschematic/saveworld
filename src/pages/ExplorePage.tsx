@@ -12,6 +12,7 @@ import CrisisList from "../components/globe/CrisisList";
 import CrisisPreview from "../components/globe/CrisisPreview";
 import GlobeSection from "../components/globe/GlobeSection";
 import { EmptyState } from "../components/states/States";
+import { pageTitleClass } from "../components/primitives/typography";
 import CrisisFilters from "./crises/CrisisFilters";
 import { filterCrisesForDirectory } from "./crises/directory";
 import { useCrisisDiscoveryState } from "./crises/useCrisisDiscoveryState";
@@ -80,10 +81,8 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
 
   return (
     <div>
-      <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-        Explore
-      </h1>
-      <p className="mt-4 max-w-prose text-lg text-slate-700">
+      <h1 className={pageTitleClass}>Explore</h1>
+      <p className="mt-4 max-w-prose text-lg text-body">
         Rotate the globe or use the crisis list to explore current crises. The
         globe is a storytelling surface with approximate positions — the{" "}
         <Link
@@ -96,7 +95,7 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
       </p>
       <p
         role="note"
-        className="mt-3 max-w-prose border border-amber-600 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+        className="mt-3 max-w-prose border border-caution-border bg-caution-bg px-3 py-2 text-sm text-caution-text"
       >
         {sampleDataset.label} Sample data captured{" "}
         {new Intl.DateTimeFormat("en-GB", {
@@ -125,7 +124,7 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
         />
       </div>
 
-      <p aria-live="polite" className="mt-4 text-base text-slate-800">
+      <p aria-live="polite" className="mt-4 text-base text-body-strong">
         Showing {crises.length} of {sampleDataset.crises.length} crises
       </p>
 
@@ -142,7 +141,7 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
           <button
             type="button"
             onClick={clearFilters}
-            className="mt-4 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="mt-4 inline-flex min-h-11 items-center rounded-md bg-primary px-5 py-2 font-semibold text-on-primary hover:bg-primary-deep focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             Clear filters
           </button>
@@ -159,10 +158,8 @@ export default function ExplorePage({ now }: { now?: ReferenceInstantInput }) {
 
           <div className="mt-8 grid gap-8 lg:grid-cols-2">
             <div>
-              <h2 className="text-2xl font-semibold text-slate-950">
-                Crisis list
-              </h2>
-              <p className="mt-1 text-sm text-slate-700">
+              <h2 className="text-2xl font-semibold text-ink">Crisis list</h2>
+              <p className="mt-1 text-sm text-body">
                 Keyboard and screen-reader equivalent of the globe markers.
                 Activate a crisis to preview it and update the shareable link.
               </p>

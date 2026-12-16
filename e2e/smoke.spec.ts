@@ -24,6 +24,57 @@ test("deployed shell renders home with navigation, search entry and footer", asy
   await expect(page.locator("canvas")).toHaveCount(0);
 });
 
+test("document head carries favicon, theme, social metadata, manifest and basemap preconnect", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const icon = page.locator('link[rel="icon"]');
+  await expect(icon).toHaveCount(1);
+  const iconHref = await icon.getAttribute("href");
+  expect(iconHref).toMatch(/favicon\.svg$/);
+  const iconResponse = await page.request.get(iconHref!);
+  expect(iconResponse.status()).toBe(200);
+
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    "content",
+    "#115e59"
+  );
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+    "content",
+    /SAVE THE WORLD/
+  );
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+    "content",
+    /humanitarian/i
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    "content",
+    "summary"
+  );
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://saveworld.surge.sh/"
+  );
+  await expect(
+    page.locator('link[rel="preconnect"][href="https://basemaps.cartocdn.com"]')
+  ).toHaveCount(1);
+  await expect(
+    page.locator(
+      'link[rel="preconnect"][href="https://tiles.basemaps.cartocdn.com"]'
+    )
+  ).toHaveCount(1);
+
+  const manifestHref = await page
+    .locator('link[rel="manifest"]')
+    .getAttribute("href");
+  expect(manifestHref).toMatch(/site\.webmanifest$/);
+  const manifest = await page.request.get(manifestHref!);
+  expect(manifest.status()).toBe(200);
+  const manifestJson = await manifest.json();
+  expect(manifestJson.name).toMatch(/SAVE THE WORLD/);
+  expect(manifestJson.theme_color).toBe("#115e59");
+});
+
 test("skip link is first focusable element and targets main", async ({
   page,
 }) => {

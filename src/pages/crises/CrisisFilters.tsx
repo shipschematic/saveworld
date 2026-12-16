@@ -34,8 +34,12 @@ export interface CrisisFiltersProps {
 }
 
 const checkboxClass =
-  "mt-0.5 h-5 w-5 shrink-0 rounded border-slate-400 accent-teal-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800";
-const labelClass = "flex items-start gap-2 text-base text-slate-800";
+  "mt-0.5 h-5 w-5 shrink-0 rounded border-slate-400 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary";
+// Ticket 40 (#39 follow-up): the label row is the touch target and must
+// meet the 44px convention (min-h-11); the visible checkbox glyph stays
+// a symbolic 20px, matching the map-marker hit-area/visual split.
+const labelClass =
+  "flex min-h-11 items-center gap-2 text-base text-body-strong";
 
 export default function CrisisFilters({
   searchQuery,
@@ -54,12 +58,12 @@ export default function CrisisFilters({
     <form
       aria-label="Filter crises"
       onSubmit={(event) => event.preventDefault()}
-      className="space-y-5 rounded-lg border border-slate-300 bg-slate-50 p-5"
+      className="space-y-5 rounded-lg border border-line-strong bg-neutral-bg p-5"
     >
       <div>
         <label
           htmlFor="crisis-search"
-          className="block text-base font-semibold text-slate-900"
+          className="block text-base font-semibold text-ink-soft"
         >
           Search crises
         </label>
@@ -69,12 +73,12 @@ export default function CrisisFilters({
           value={searchQuery}
           onChange={(event) => onSearchQueryChange(event.target.value)}
           placeholder="Name or keyword, e.g. Sudan"
-          className="mt-2 min-h-11 w-full max-w-md rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="mt-2 min-h-11 w-full max-w-md rounded-md border border-slate-400 bg-surface px-3 py-2 text-base text-ink-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
         />
       </div>
 
       <fieldset>
-        <legend className="text-base font-semibold text-slate-900">
+        <legend className="text-base font-semibold text-ink-soft">
           Category
         </legend>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
@@ -93,7 +97,7 @@ export default function CrisisFilters({
       </fieldset>
 
       <fieldset>
-        <legend className="text-base font-semibold text-slate-900">
+        <legend className="text-base font-semibold text-ink-soft">
           Crisis status
         </legend>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
@@ -112,7 +116,7 @@ export default function CrisisFilters({
       </fieldset>
 
       <fieldset>
-        <legend className="text-base font-semibold text-slate-900">
+        <legend className="text-base font-semibold text-ink-soft">
           Region
         </legend>
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
@@ -131,7 +135,7 @@ export default function CrisisFilters({
       </fieldset>
 
       <fieldset>
-        <legend className="text-base font-semibold text-slate-900">
+        <legend className="text-base font-semibold text-ink-soft">
           Opportunities and response
         </legend>
         <div className="mt-2 space-y-2">
@@ -158,7 +162,7 @@ export default function CrisisFilters({
             Only under-addressed crises
           </label>
         </div>
-        <p className="mt-2 max-w-prose text-sm text-slate-700">
+        <p className="mt-2 max-w-prose text-sm text-body">
           Under-addressed requires documented unmet-need evidence from the
           domain opportunity-gap assessment. Where evidence is unknown the
           assessment is insufficient evidence — never an invented gap, and
@@ -169,7 +173,7 @@ export default function CrisisFilters({
       <button
         type="button"
         onClick={onClear}
-        className="inline-flex min-h-11 items-center rounded-md bg-white px-4 py-2 font-semibold text-teal-900 ring-1 ring-teal-800 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+        className="inline-flex min-h-11 items-center rounded-md bg-surface px-4 py-2 font-semibold text-primary-deep ring-1 ring-primary hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         Clear filters
       </button>

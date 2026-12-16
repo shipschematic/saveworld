@@ -29,6 +29,34 @@ import {
  * page always shows exactly the sources the data carries, with their
  * attribution preserved.
  */
+/**
+ * Source ids cited by a displayed claim in this dataset: every evidence
+ * record's source plus every record attribution outside the registry
+ * itself (a source's own self-attribution does not count as support).
+ * Registry entries outside this set are labelled registry-entry-only
+ * (ticket 40) rather than presented as supporting evidence.
+ */
+function citedSourceIds(dataset: DomainDataset): Set<string> {
+  const ids = new Set<string>();
+  for (const evidence of dataset.evidenceRecords) ids.add(evidence.sourceId);
+  const attributed = [
+    ...dataset.crises,
+    ...dataset.crisisUpdates,
+    ...dataset.needs,
+    ...dataset.organizations,
+    ...dataset.trustAssessments,
+    ...dataset.organizationCrisisRelationships,
+    ...dataset.donationAppeals,
+    ...dataset.opportunities,
+    ...dataset.impactRecords,
+    ...dataset.stories,
+  ];
+  for (const record of attributed) {
+    for (const id of record.attribution.sourceIds) ids.add(id);
+  }
+  return ids;
+}
+
 function DefinitionList({ items }: { items: Array<[string, string]> }) {
   return (
     <dl className="mt-3 grid gap-x-8 gap-y-2 sm:grid-cols-[11rem_1fr]">
@@ -45,9 +73,11 @@ function DefinitionList({ items }: { items: Array<[string, string]> }) {
 function SourceCard({
   source,
   referenceInstant,
+  supportsDisplayedClaim,
 }: {
   source: Source;
   referenceInstant: Date;
+  supportsDisplayedClaim: boolean;
 }) {
   const a = source.attribution;
   return (
@@ -59,6 +89,13 @@ function SourceCard({
       <p className="mt-1 max-w-prose text-base text-slate-700">
         {source.description}
       </p>
+      {!supportsDisplayedClaim ? (
+        <p className="mt-2 max-w-prose text-sm font-semibold text-slate-700">
+          Registry entry only — no displayed claim in this dataset cites this
+          source yet. It is listed explicitly as a registry entry, not as
+          supporting evidence for a displayed claim.
+        </p>
+      ) : null}
       <DefinitionList
         items={[
           ["Category", sourceTypeLabel(source.sourceType)],
@@ -168,12 +205,14 @@ export default function SourcesPage({
       source.applicableGeographicScope,
       source.reliabilityClassification,
       source.isOfficialSource ? "official source" : "",
+      citedIds.has(source.id) ? "" : "registry entry only no displayed claim",
       source.url,
       source.id,
     ];
   }
 
   const sourcesById = new Map(dataset.sources.map((s) => [s.id, s]));
+  const citedIds = citedSourceIds(dataset);
 
   function evidenceFindFields(evidence: EvidenceRecord): string[] {
     const source = sourcesById.get(evidence.sourceId);
@@ -283,7 +322,9 @@ export default function SourcesPage({
           source, and its attribution — publication, retrieval, and review dates
           with confidence preserved. A source being listed, or marked official,
           does not transfer authority beyond what that source itself publishes:
-          verify figures at the source.
+          verify figures at the source. Entries marked “Registry entry only”
+          support no displayed claim in this dataset and are labelled as such,
+          never presented as supporting evidence.
         </p>
         {dataset.sources.length === 0 ? (
           <p className={bodyClass}>
@@ -302,6 +343,7 @@ export default function SourcesPage({
                 key={source.id}
                 source={source}
                 referenceInstant={referenceInstant}
+                supportsDisplayedClaim={citedIds.has(source.id)}
               />
             ))}
           </ul>

@@ -170,31 +170,31 @@ export default function OpportunitiesDirectoryPage({
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-      <h1 className="text-3xl font-semibold text-slate-950">
+      <h1 className="text-3xl font-semibold text-ink">
         Contribution Exchange opportunities
       </h1>
-      <p className="mt-3 max-w-3xl text-slate-700">
+      <p className="mt-3 max-w-3xl text-body">
         Curated ways to contribute time, skills, goods and services through
         responsible organizations. This is curated discovery, not an open
         marketplace: every listing names the organization responsible, and
         applications, screening, training and supervision stay with that
         organization.
       </p>
-      <p className="mt-2 max-w-3xl text-slate-700">
+      <p className="mt-2 max-w-3xl text-body">
         Listings are shown in alphabetical order. That order carries no ranking,
         and no organization can purchase trust or a favourable ranking here.
         Trust classification is separate from crisis relevance: a trusted
         organization is not more relevant to a crisis, and a relevant crisis
         does not make an organization trusted.
       </p>
-      <p className="mt-2 max-w-3xl text-slate-700">
+      <p className="mt-2 max-w-3xl text-body">
         No application is collected by this platform, and there is no sign-up,
         account or payment here. Untrained people are not suitable responders:
         never travel to an emergency or ship supplies without the coordinating
         organization&apos;s screening, training and supervision.
       </p>
       {dataset.kind === "sample" ? (
-        <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        <p className="mt-4 rounded-md border border-amber-300 bg-caution-bg px-4 py-3 text-sm text-caution-text">
           {dataset.label}
         </p>
       ) : null}
@@ -207,7 +207,7 @@ export default function OpportunitiesDirectoryPage({
           <div>
             <label
               htmlFor="opportunity-search"
-              className="block font-medium text-slate-900"
+              className="block font-medium text-ink-soft"
             >
               Search opportunities by title, skill or organization
             </label>
@@ -221,14 +221,14 @@ export default function OpportunitiesDirectoryPage({
           </div>
 
           <fieldset>
-            <legend className="font-medium text-slate-900">
+            <legend className="font-medium text-ink-soft">
               Opportunity type
             </legend>
             <div className="mt-2 space-y-1">
               {OPPORTUNITY_TYPES.map((type) => (
                 <label
                   key={type}
-                  className="flex min-h-11 items-center gap-2 text-slate-800"
+                  className="flex min-h-11 items-center gap-2 text-body-strong"
                 >
                   <input
                     type="checkbox"
@@ -243,14 +243,14 @@ export default function OpportunitiesDirectoryPage({
           </fieldset>
 
           <fieldset>
-            <legend className="font-medium text-slate-900">
+            <legend className="font-medium text-ink-soft">
               Participation mode
             </legend>
             <div className="mt-2 space-y-1">
               {PARTICIPATION_MODES.map((mode) => (
                 <label
                   key={mode}
-                  className="flex min-h-11 items-center gap-2 text-slate-800"
+                  className="flex min-h-11 items-center gap-2 text-body-strong"
                 >
                   <input
                     type="checkbox"
@@ -267,7 +267,7 @@ export default function OpportunitiesDirectoryPage({
           <div>
             <label
               htmlFor="opportunity-skill"
-              className="block font-medium text-slate-900"
+              className="block font-medium text-ink-soft"
             >
               Skill
             </label>
@@ -283,7 +283,7 @@ export default function OpportunitiesDirectoryPage({
           <div>
             <label
               htmlFor="opportunity-location"
-              className="block font-medium text-slate-900"
+              className="block font-medium text-ink-soft"
             >
               Location
             </label>
@@ -299,7 +299,7 @@ export default function OpportunitiesDirectoryPage({
           <div>
             <label
               htmlFor="opportunity-crisis"
-              className="block font-medium text-slate-900"
+              className="block font-medium text-ink-soft"
             >
               Crisis
             </label>
@@ -321,7 +321,7 @@ export default function OpportunitiesDirectoryPage({
           <div>
             <label
               htmlFor="opportunity-organization"
-              className="block font-medium text-slate-900"
+              className="block font-medium text-ink-soft"
             >
               Organization
             </label>
@@ -343,12 +343,12 @@ export default function OpportunitiesDirectoryPage({
           </div>
 
           <fieldset>
-            <legend className="font-medium text-slate-900">Status</legend>
+            <legend className="font-medium text-ink-soft">Status</legend>
             <div className="mt-2 space-y-1">
               {OPPORTUNITY_STATUSES.map((status) => (
                 <label
                   key={status}
-                  className="flex min-h-11 items-center gap-2 text-slate-800"
+                  className="flex min-h-11 items-center gap-2 text-body-strong"
                 >
                   <input
                     type="checkbox"
@@ -360,7 +360,7 @@ export default function OpportunitiesDirectoryPage({
                 </label>
               ))}
             </div>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-muted">
               Closed and withdrawn listings stay visible when selected, clearly
               marked, without an application link.
             </p>
@@ -370,7 +370,7 @@ export default function OpportunitiesDirectoryPage({
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex min-h-11 items-center rounded-md border border-slate-400 px-4 font-medium text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="inline-flex min-h-11 items-center rounded-md border border-slate-400 px-4 font-medium text-ink-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
             >
               Clear search and filters
             </button>
@@ -378,19 +378,19 @@ export default function OpportunitiesDirectoryPage({
         </form>
 
         <section aria-label="Opportunities">
-          <p aria-live="polite" className="text-slate-700">
+          <p aria-live="polite" className="text-body">
             {visible.length}{" "}
             {visible.length === 1 ? "opportunity" : "opportunities"} shown
           </p>
 
           {visible.length === 0 ? (
-            <div className="mt-6 rounded-lg border border-slate-300 bg-white p-6">
-              <h2 className="text-lg font-semibold text-slate-950">
+            <div className="mt-6 rounded-lg border border-line-strong bg-surface p-6">
+              <h2 className="text-lg font-semibold text-ink">
                 {dataset.opportunities.length === 0
                   ? "No opportunities in this dataset"
                   : "No opportunities match your filters"}
               </h2>
-              <p className="mt-2 text-slate-700">
+              <p className="mt-2 text-body">
                 {dataset.opportunities.length === 0
                   ? "This dataset contains no opportunities. That is a limitation of this dataset — it does not mean there are no ways to contribute."
                   : "Try a different search or filter, or use “Clear search and filters” in the filter controls above. Opportunities are added only when a responsible organization provides the details and an official application route."}
@@ -425,7 +425,7 @@ export default function OpportunitiesDirectoryPage({
                 return (
                   <li
                     key={opportunity.id}
-                    className="rounded-lg border border-slate-300 bg-white p-5"
+                    className="rounded-lg border border-line-strong bg-surface p-5"
                   >
                     {opportunity.status !== "open" ? (
                       <p>
@@ -434,18 +434,16 @@ export default function OpportunitiesDirectoryPage({
                         </span>
                       </p>
                     ) : null}
-                    <h2 className="mt-2 text-xl font-semibold text-slate-950">
+                    <h2 className="mt-2 text-xl font-semibold text-ink">
                       <Link
                         to={`/opportunities/${opportunity.slug}`}
-                        className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                        className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
                       >
                         {opportunity.title}
                       </Link>
                     </h2>
-                    <p className="mt-2 text-slate-700">
-                      {opportunity.description}
-                    </p>
-                    <p className="mt-3 text-sm text-slate-800">
+                    <p className="mt-2 text-body">{opportunity.description}</p>
+                    <p className="mt-3 text-sm text-body-strong">
                       Type: {opportunityTypeLabel(opportunity.opportunityType)}{" "}
                       · Mode:{" "}
                       {participationModeLabel(opportunity.participationMode)}
@@ -453,12 +451,12 @@ export default function OpportunitiesDirectoryPage({
                         ? ` · ${opportunity.locationLabel}`
                         : ""}
                     </p>
-                    <p className="mt-1 text-sm text-slate-800">
+                    <p className="mt-1 text-sm text-body-strong">
                       Organization:{" "}
                       {organization ? (
                         <Link
                           to={`/organizations/${organization.slug}`}
-                          className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                          className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
                         >
                           {organization.name}
                         </Link>
@@ -469,7 +467,7 @@ export default function OpportunitiesDirectoryPage({
                       {crisis ? (
                         <Link
                           to={`/crises/${crisis.slug}`}
-                          className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                          className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
                         >
                           {crisis.name}
                         </Link>
@@ -477,7 +475,7 @@ export default function OpportunitiesDirectoryPage({
                         "Not linked in this dataset"
                       )}
                     </p>
-                    <p className="mt-1 text-sm text-slate-800">
+                    <p className="mt-1 text-sm text-body-strong">
                       Skills:{" "}
                       {opportunity.skills.length > 0
                         ? opportunity.skills.join(", ")
@@ -490,7 +488,7 @@ export default function OpportunitiesDirectoryPage({
                       />
                     </div>
                     {safetyNotes.length > 0 ? (
-                      <ul className="mt-3 list-disc pl-5 text-sm text-slate-800">
+                      <ul className="mt-3 list-disc pl-5 text-sm text-body-strong">
                         {safetyNotes.map((note) => (
                           <li key={note}>{note}</li>
                         ))}

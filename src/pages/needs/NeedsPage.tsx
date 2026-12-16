@@ -27,9 +27,9 @@ export interface NeedsPageProps {
   now?: ReferenceInstantInput;
 }
 
-const legendClass = "text-sm font-semibold text-slate-900";
+const legendClass = "text-sm font-semibold text-ink-soft";
 const optionLabelClass =
-  "flex min-h-11 items-center gap-2 text-sm text-slate-800";
+  "flex min-h-11 items-center gap-2 text-sm text-body-strong";
 
 // Full-enum facets (ticket 33, one rule as ticket 31): values absent from
 // the dataset stay listed and selectable, marked as having no records.
@@ -115,27 +115,27 @@ export default function NeedsPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-3xl font-bold text-slate-900 sm:text-4xl">
+      <h1 className="text-3xl font-bold text-ink-soft sm:text-4xl">
         Needs and opportunity gaps
       </h1>
 
       {dataset.kind === "sample" ? (
-        <p className="mt-3 inline-block rounded-full bg-teal-100 px-3 py-1 text-sm font-semibold text-teal-900">
+        <p className="mt-3 inline-block rounded-full bg-teal-100 px-3 py-1 text-sm font-semibold text-primary-deep">
           {dataset.label} · Captured {formatDate(dataset.capturedAt)}
         </p>
       ) : null}
 
-      <p className="mt-4 max-w-3xl text-slate-700">
+      <p className="mt-4 max-w-3xl text-body">
         Compare reported needs with documented response capacity for each need.
         Severity, scale, unmet need, response, resources, accessibility and
         confidence are shown as separate dimensions — there is no composite
         score and no ranking of suffering.
       </p>
-      <p className="mt-3 max-w-3xl text-slate-700">
+      <p className="mt-3 max-w-3xl text-body">
         Low media reporting is not low need, and unknown data is not zero need,
         no response, or full coverage.
       </p>
-      <p className="mt-3 max-w-3xl text-slate-700">
+      <p className="mt-3 max-w-3xl text-body">
         Each card separates directly reported evidence from a derived
         Opportunity Gap assessment. A documented shortage — reported unmet need
         above zero with only partial or no documented response — is labelled
@@ -143,18 +143,18 @@ export default function NeedsPage({
         assess a gap. Unknown is never zero, and missing evidence is never
         presented as a shortage or as no need.
       </p>
-      <p className="mt-3 max-w-3xl text-slate-700">
+      <p className="mt-3 max-w-3xl text-body">
         Accessibility is described through each need&apos;s geographic scope.
         Where no separate accessibility assessment is recorded, this page does
         not imply access or lack of access.
       </p>
-      <p className="mt-3 max-w-3xl text-slate-700">
+      <p className="mt-3 max-w-3xl text-body">
         Sort order: alphabetical by crisis name, then need category.
         Alphabetical order is not a ranking of severity, suffering, or
         importance.
       </p>
 
-      <div className="mt-8 grid gap-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:grid-cols-5">
+      <div className="mt-8 grid gap-6 rounded-xl border border-line bg-surface p-5 shadow-sm lg:grid-cols-5">
         <fieldset>
           <legend className={legendClass}>Crisis</legend>
           <div className="mt-2 space-y-1">
@@ -247,7 +247,7 @@ export default function NeedsPage({
         <button
           type="button"
           onClick={clearFilters}
-          className="mt-4 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900"
+          className="mt-4 inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-deep"
         >
           Clear filters
         </button>
@@ -255,7 +255,7 @@ export default function NeedsPage({
 
       <p
         aria-live="polite"
-        className="mt-6 text-sm font-semibold text-slate-800"
+        className="mt-6 text-sm font-semibold text-body-strong"
       >
         {views.length} {views.length === 1 ? "need" : "needs"} shown
       </p>
@@ -269,8 +269,8 @@ export default function NeedsPage({
           ))}
         </ul>
       ) : (
-        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-slate-700">
+        <div className="mt-4 rounded-xl border border-line bg-surface p-6 shadow-sm">
+          <p className="text-body">
             {allViews.length === 0
               ? dataset.needs.length === 0
                 ? "No needs in this dataset. This dataset contains no needs to assess — missing records are not evidence that there is no need."

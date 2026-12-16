@@ -10,6 +10,7 @@ import {
 } from "../domain/index";
 import type { Crisis } from "../domain/index";
 import { EmptyState, LoadingState } from "../components/states/States";
+import { pageTitleClass } from "../components/primitives/typography";
 import {
   crisesInBounds,
   getMappableCrises,
@@ -153,10 +154,8 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
   return (
     <div className="space-y-8">
       <header>
-        <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-          Crises
-        </h1>
-        <p className="mt-3 max-w-prose text-lg text-slate-700">
+        <h1 className={pageTitleClass}>Crises</h1>
+        <p className="mt-3 max-w-prose text-lg text-body">
           Explore crises on the operational map or through the searchable crisis
           directory below. Both surfaces share the same filters and selection;
           the directory works without the map, globe, or WebGL.
@@ -164,7 +163,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
         {sampleDataset.kind === "sample" ? (
           <p
             role="note"
-            className="mt-4 max-w-prose rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-slate-800"
+            className="mt-4 max-w-prose rounded-md border border-caution-border bg-caution-bg p-3 text-sm text-body-strong"
           >
             {sampleDataset.label} Dataset captured{" "}
             {formatDate(sampleDataset.capturedAt)} — the capture date is
@@ -175,22 +174,22 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
       </header>
 
       <section aria-label="Operational map" className="space-y-3">
-        <h2 className="text-2xl font-bold text-slate-950">Operational map</h2>
-        <p className="max-w-prose text-base text-slate-700">
+        <h2 className="text-2xl font-bold text-ink">Operational map</h2>
+        <p className="max-w-prose text-base text-body">
           Zoom and pan the map, or activate a crisis marker for a preview. Text
           alternative: the crisis directory below lists the same crises with the
           same filters and needs no map at all.
         </p>
 
-        <fieldset className="rounded-md border border-slate-300 bg-slate-50 p-4">
-          <legend className="px-1 text-base font-semibold text-slate-900">
+        <fieldset className="rounded-md border border-line-strong bg-neutral-bg p-4">
+          <legend className="px-1 text-base font-semibold text-ink-soft">
             Map layers
           </legend>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
-            <label className="flex items-center gap-2 text-base text-slate-800">
+            <label className="flex min-h-11 items-center gap-2 text-base text-body-strong">
               <input
                 type="checkbox"
-                className="h-5 w-5 rounded border-slate-400 accent-teal-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="h-5 w-5 rounded border-slate-400 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 checked={activeLayers.locations}
                 onChange={(event) =>
                   setActiveLayers((prev) => ({
@@ -202,7 +201,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
               Crisis locations
             </label>
           </div>
-          <p aria-live="polite" className="mt-2 text-sm text-slate-700">
+          <p aria-live="polite" className="mt-2 text-sm text-body">
             Active layers:{" "}
             {activeLayerNames.length > 0 ? activeLayerNames.join(", ") : "none"}
             {mapBounds !== null
@@ -228,14 +227,14 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
       {unresolvedSelection ? (
         <p
           role="status"
-          className="max-w-prose rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-slate-800"
+          className="max-w-prose rounded-md border border-caution-border bg-caution-bg p-3 text-sm text-body-strong"
         >
           The selected crisis in this link (“{selectedState.crisisId}”) was not
           found in the current dataset.{" "}
           <button
             type="button"
             onClick={handleClearSelection}
-            className="font-semibold text-teal-900 underline decoration-2 underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="font-semibold text-primary-deep underline decoration-2 underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             Clear the selection
           </button>{" "}
@@ -247,15 +246,13 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
         <section
           aria-label="Selected crisis preview"
           aria-live="polite"
-          className="rounded-lg border border-teal-800 bg-teal-50 p-5"
+          className="rounded-lg border border-primary bg-primary-soft p-5"
         >
-          <h2 className="text-2xl font-bold text-slate-950">
-            {selectedCrisis.name}
-          </h2>
-          <p className="mt-2 max-w-prose text-base text-slate-700">
+          <h2 className="text-2xl font-bold text-ink">{selectedCrisis.name}</h2>
+          <p className="mt-2 max-w-prose text-base text-body">
             {selectedCrisis.description}
           </p>
-          <dl className="mt-3 space-y-1 text-sm text-slate-800">
+          <dl className="mt-3 space-y-1 text-sm text-body-strong">
             <div>
               <dt className="inline font-semibold">Status: </dt>
               <dd className="inline">
@@ -304,20 +301,20 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
           <div className="mt-4 flex flex-wrap gap-3">
             <Link
               to={crisisProfileHref(selectedCrisis.slug, currentSearchParams)}
-              className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-deep focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               View crisis profile
             </Link>
             <Link
               to={crisisDiscoveryHref("/explore", currentSearchParams)}
-              className="inline-flex min-h-11 items-center rounded-md bg-white px-4 py-2 font-semibold text-teal-900 ring-1 ring-teal-800 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="inline-flex min-h-11 items-center rounded-md bg-surface px-4 py-2 font-semibold text-primary-deep ring-1 ring-primary hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               Explore on the globe
             </Link>
             <button
               type="button"
               onClick={handleClearSelection}
-              className="inline-flex min-h-11 items-center rounded-md bg-white px-4 py-2 font-semibold text-teal-900 ring-1 ring-teal-800 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="inline-flex min-h-11 items-center rounded-md bg-surface px-4 py-2 font-semibold text-primary-deep ring-1 ring-primary hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               Clear selection
             </button>
@@ -326,8 +323,8 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
       ) : null}
 
       <section aria-label="Crisis directory" className="space-y-4">
-        <h2 className="text-2xl font-bold text-slate-950">Crisis directory</h2>
-        <p className="max-w-prose text-base text-slate-700">
+        <h2 className="text-2xl font-bold text-ink">Crisis directory</h2>
+        <p className="max-w-prose text-base text-body">
           Text alternative to the map: every crisis available on the map is
           listed here with its status, sources, and freshness. Search and filter
           without using geographic visualisation.
@@ -347,7 +344,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
           onClear={clearFilters}
         />
 
-        <p aria-live="polite" className="text-base text-slate-800">
+        <p aria-live="polite" className="text-base text-body-strong">
           Showing {filteredCrises.length} of {sampleDataset.crises.length}{" "}
           crises
         </p>
@@ -360,7 +357,7 @@ export default function CrisesPage({ now }: { now?: Date | string }) {
             <button
               type="button"
               onClick={clearFilters}
-              className="mt-4 inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+              className="mt-4 inline-flex min-h-11 items-center rounded-md bg-primary px-5 py-2 font-semibold text-on-primary hover:bg-primary-deep focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               Clear filters
             </button>

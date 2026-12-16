@@ -22,6 +22,36 @@ async function expectNoAxeViolations(page: Page, label: string) {
   ).toEqual([]);
 }
 
+test("directory filter checkbox rows are at least 44px targets (ticket 40)", async ({
+  page,
+}) => {
+  // The wrapping label is the touch target: its rendered height must
+  // meet the 44px convention even though the visible checkbox glyph
+  // stays a symbolic 20px (same hit-area/visual split as map markers).
+  for (const route of [
+    "/crises",
+    "/explore",
+    "/organizations",
+    "/needs",
+    "/donate",
+    "/opportunities",
+  ]) {
+    await page.goto(route);
+    const rows = page.locator('label:has(input[type="checkbox"])');
+    await expect(rows.first()).toBeVisible();
+    const count = await rows.count();
+    expect(count, `checkbox rows on ${route}`).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      const box = await rows.nth(i).boundingBox();
+      expect(box, `row ${i} on ${route} measurable`).not.toBeNull();
+      expect(
+        box!.height,
+        `checkbox row ${i} on ${route} height ${box!.height}`
+      ).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
 async function disableWebGL(page: Page) {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;

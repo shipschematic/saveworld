@@ -1,7 +1,6 @@
 import type { SourceType } from "../../domain";
 import {
   bodyTextClass,
-  cautionClass,
   inlineLinkClass as sharedInlineLinkClass,
   leadTextClass,
   pageTitleClass,
@@ -28,4 +27,3 @@ export const sectionHeadingClass = sectionTitleClass;
 export const bodyClass = bodyTextClass;
 export const leadClass = leadTextClass;
 export const inlineLinkClass = sharedInlineLinkClass;
-export const sampleNoticeClass = `mt-6 max-w-prose ${cautionClass}`;

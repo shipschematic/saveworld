@@ -104,6 +104,34 @@ describe("sources page (ticket 11)", () => {
     expect(screen.getAllByText("UNHCR Data Portal").length).toBeGreaterThan(0);
   });
 
+  it("labels registry entries no displayed claim cites, and does not label cited sources (ticket 40)", () => {
+    renderSources();
+    function cardFor(name: string) {
+      const el = screen.getByRole("heading", { name, level: 3 });
+      const card = el.closest("li");
+      expect(card, `card for ${name}`).not.toBeNull();
+      return card!;
+    }
+    // Registry-only in the sample seed: present in the registry, but no
+    // displayed claim (evidence record or record attribution) cites them.
+    for (const name of [
+      "UNICEF",
+      "International Committee of the Red Cross",
+      "UN OCHA",
+    ]) {
+      expect(cardFor(name).textContent).toMatch(
+        /registry entry only.*no displayed claim/i
+      );
+    }
+    // Referenced sources carry no such label.
+    expect(cardFor("ReliefWeb").textContent).not.toMatch(
+      /registry entry only/i
+    );
+    expect(cardFor("World Food Programme").textContent).not.toMatch(
+      /registry entry only/i
+    );
+  });
+
   it("makes evidence records traceable: claim, source, dates, verification, confidence; corrections explained", () => {
     renderSources();
     expect(

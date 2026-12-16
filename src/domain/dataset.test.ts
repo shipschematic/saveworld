@@ -20,6 +20,17 @@ describe("seed dataset contract", () => {
     expect(sampleDataset.label).toMatch(/sample/i);
   });
 
+  it("records no unreachable stale editorial-source URL (ticket 40)", () => {
+    const editorial = sampleDataset.sources.find(
+      (s) => s.id === "src-saveworld-editorial"
+    );
+    expect(editorial).toBeDefined();
+    expect(editorial!.url).toBe("https://saveworld.surge.sh/sources");
+    expect(sampleDataset.sources.some((s) => s.url.includes("pages.dev"))).toBe(
+      false
+    );
+  });
+
   it("has no cross-reference or integrity issues", () => {
     expect(validateDataset(sampleDataset, FIXED_REFERENCE_INSTANT)).toEqual([]);
   });

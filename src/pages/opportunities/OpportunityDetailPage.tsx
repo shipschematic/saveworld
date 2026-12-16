@@ -46,17 +46,17 @@ export default function OpportunityDetailPage({
   if (!opportunity) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-        <h1 className="text-3xl font-semibold text-slate-950">
+        <h1 className="text-3xl font-semibold text-ink">
           Opportunity not found
         </h1>
-        <p className="mt-3 text-slate-700">
+        <p className="mt-3 text-body">
           No published opportunity matches “{slug ?? ""}”. It may not exist, may
           not be published yet, or the link may be incorrect.
         </p>
         <p className="mt-4">
           <Link
             to="/opportunities"
-            className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
           >
             Back to all opportunities
           </Link>
@@ -91,14 +91,14 @@ export default function OpportunityDetailPage({
       <p>
         <Link
           to="/opportunities"
-          className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
         >
           Back to all opportunities
         </Link>
       </p>
 
       {dataset.kind === "sample" ? (
-        <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+        <p className="mt-4 rounded-md border border-caution-border bg-caution-bg px-4 py-3 text-sm text-caution-text">
           {dataset.label}
         </p>
       ) : null}
@@ -111,24 +111,24 @@ export default function OpportunityDetailPage({
         </p>
       ) : null}
 
-      <h1 className="mt-4 text-3xl font-semibold text-slate-950">
+      <h1 className="mt-4 text-3xl font-semibold text-ink">
         {opportunity.title}
       </h1>
-      <p className="mt-3 text-slate-700">{opportunity.description}</p>
-      <p className="mt-2 text-slate-700">
+      <p className="mt-3 text-body">{opportunity.description}</p>
+      <p className="mt-2 text-body">
         No application is collected by this platform. Applications, screening,
         training and supervision stay with the responsible organization.
       </p>
 
       <section aria-label="Responsible organization" className="mt-8">
-        <h2 className="text-xl font-semibold text-slate-950">
+        <h2 className="text-xl font-semibold text-ink">
           Responsible organization
         </h2>
-        <p className="mt-2 text-slate-800">
+        <p className="mt-2 text-body-strong">
           {organization ? (
             <Link
               to={`/organizations/${organization.slug}`}
-              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
             >
               {organization.name}
             </Link>
@@ -139,16 +139,16 @@ export default function OpportunityDetailPage({
         <div className="mt-2">
           <TrustBadge assessment={assessment} now={referenceInstant} />
         </div>
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-sm text-body">
           Listing verification:{" "}
           {opportunityVerificationLabel(opportunity.verificationStatus)}
         </p>
-        <p className="mt-1 text-sm text-slate-700">
+        <p className="mt-1 text-sm text-body">
           Crisis:{" "}
           {crisis ? (
             <Link
               to={`/crises/${crisis.slug}`}
-              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
             >
               {crisis.name}
             </Link>
@@ -159,24 +159,22 @@ export default function OpportunityDetailPage({
       </section>
 
       <section aria-label="Opportunity details" className="mt-8">
-        <h2 className="text-xl font-semibold text-slate-950">
-          Opportunity details
-        </h2>
-        <dl className="mt-3 space-y-3 text-slate-800">
+        <h2 className="text-xl font-semibold text-ink">Opportunity details</h2>
+        <dl className="mt-3 space-y-3 text-body-strong">
           <div>
-            <dt className="font-medium text-slate-950">Type</dt>
+            <dt className="font-medium text-ink">Type</dt>
             <dd>{opportunityTypeLabel(opportunity.opportunityType)}</dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">Participation mode</dt>
+            <dt className="font-medium text-ink">Participation mode</dt>
             <dd>{participationModeLabel(opportunity.participationMode)}</dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">Location</dt>
+            <dt className="font-medium text-ink">Location</dt>
             <dd>{opportunity.locationLabel ?? "Not recorded — unknown"}</dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">Skills</dt>
+            <dt className="font-medium text-ink">Skills</dt>
             <dd>
               {opportunity.skills.length > 0
                 ? opportunity.skills.join(", ")
@@ -184,21 +182,19 @@ export default function OpportunityDetailPage({
             </dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">Eligibility</dt>
+            <dt className="font-medium text-ink">Eligibility</dt>
             <dd>{detailTextOrUnknown(opportunity.eligibility)}</dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">
-              Required qualifications
-            </dt>
+            <dt className="font-medium text-ink">Required qualifications</dt>
             <dd>{detailTextOrUnknown(opportunity.requiredQualifications)}</dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">Time commitment</dt>
+            <dt className="font-medium text-ink">Time commitment</dt>
             <dd>{detailTextOrUnknown(opportunity.timeCommitment)}</dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">
+            <dt className="font-medium text-ink">
               Safety and training requirements
             </dt>
             <dd>
@@ -206,7 +202,7 @@ export default function OpportunityDetailPage({
             </dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">Closing date</dt>
+            <dt className="font-medium text-ink">Closing date</dt>
             <dd>
               {opportunity.closingAt
                 ? formatDate(opportunity.closingAt)
@@ -214,7 +210,7 @@ export default function OpportunityDetailPage({
             </dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-950">Last checked</dt>
+            <dt className="font-medium text-ink">Last checked</dt>
             <dd>
               {opportunity.lastCheckedAt
                 ? formatDate(opportunity.lastCheckedAt)
@@ -224,7 +220,7 @@ export default function OpportunityDetailPage({
         </dl>
 
         {safetyNotes.length > 0 ? (
-          <ul className="mt-4 list-disc pl-5 text-slate-800">
+          <ul className="mt-4 list-disc pl-5 text-body-strong">
             {safetyNotes.map((note) => (
               <li key={note}>{note}</li>
             ))}
@@ -232,13 +228,13 @@ export default function OpportunityDetailPage({
         ) : null}
 
         {opportunity.opportunityType === "fundraising" ? (
-          <p className="mt-4 text-slate-800">
+          <p className="mt-4 text-body-strong">
             Fundraising roles connect people with the organization&apos;s
             official fundraising routes. Money is never collected by this
             platform; use the{" "}
             <Link
               to="/donate"
-              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
             >
               official donation routes
             </Link>{" "}
@@ -254,11 +250,11 @@ export default function OpportunityDetailPage({
       />
 
       <section aria-label="Sources and attribution" className="mt-8">
-        <h2 className="text-xl font-semibold text-slate-950">
+        <h2 className="text-xl font-semibold text-ink">
           Sources and attribution
         </h2>
         {sources.length > 0 ? (
-          <ul className="mt-2 list-disc pl-5 text-slate-800">
+          <ul className="mt-2 list-disc pl-5 text-body-strong">
             {sources.map((source) => (
               <li key={source.id}>
                 {source.url ? (
@@ -266,7 +262,7 @@ export default function OpportunityDetailPage({
                     href={source.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                    className="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink-soft"
                   >
                     {source.name} (external)
                   </a>
@@ -277,11 +273,11 @@ export default function OpportunityDetailPage({
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-slate-700">
+          <p className="mt-2 text-body">
             Source names not recorded in this dataset.
           </p>
         )}
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-sm text-body">
           Published: {formatDate(opportunity.attribution.publishedAt)} ·
           Retrieved: {formatDate(opportunity.attribution.retrievedAt)} ·
           Reviewed: {formatDate(opportunity.attribution.reviewedAt)}

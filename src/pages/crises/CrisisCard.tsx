@@ -66,34 +66,36 @@ export default function CrisisCard({
   const stale = freshness === "stale";
   return (
     <article
-      className={`rounded-lg border bg-white p-5 shadow-sm ${
-        selected ? "border-teal-800 ring-2 ring-teal-800" : "border-slate-300"
+      className={`rounded-lg border bg-surface p-5 shadow-sm ${
+        selected ? "border-primary ring-2 ring-primary" : "border-line-strong"
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h3 className="text-xl font-bold text-slate-950">{crisis.name}</h3>
+        <h3 className="text-xl font-bold text-ink">{crisis.name}</h3>
         <span
           className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-            stale ? "bg-amber-100 text-amber-900" : "bg-teal-50 text-teal-900"
+            stale
+              ? "bg-stale-bg text-stale-text"
+              : "bg-verified-bg text-verified-text"
           }`}
         >
           {freshnessText(freshness, crisis.attribution.reviewedAt)}
         </span>
       </div>
-      <p className="mt-2 text-sm font-medium text-slate-800">
+      <p className="mt-2 text-sm font-medium text-body-strong">
         {STATUS_LABELS[crisis.status]} · {CATEGORY_LABELS[crisis.category]} ·{" "}
         {crisis.regionIds.map((r) => REGION_LABELS[r]).join(", ")} ·{" "}
         {crisis.countries.map((c) => c.name).join(", ")}
       </p>
-      <p className="mt-2 max-w-prose text-base text-slate-700">
+      <p className="mt-2 max-w-prose text-base text-body">
         {crisis.description}
       </p>
-      <p className="mt-3 text-sm font-medium text-slate-800">
+      <p className="mt-3 text-sm font-medium text-body-strong">
         {affectedPeopleText(crisis)}
       </p>
-      <dl className="mt-2 space-y-1 text-sm text-slate-700">
+      <dl className="mt-2 space-y-1 text-sm text-body">
         <div>
-          <dt className="inline font-semibold text-slate-900">Sources: </dt>
+          <dt className="inline font-semibold text-ink-soft">Sources: </dt>
           <dd className="inline">
             {sourceNames.length > 0
               ? sourceNames.join(", ")
@@ -101,20 +103,20 @@ export default function CrisisCard({
           </dd>
         </div>
         <div>
-          <dt className="inline font-semibold text-slate-900">Confidence: </dt>
+          <dt className="inline font-semibold text-ink-soft">Confidence: </dt>
           <dd className="inline">
             {capitalize(crisis.attribution.confidence)} confidence
           </dd>
         </div>
         <div>
-          <dt className="inline font-semibold text-slate-900">
+          <dt className="inline font-semibold text-ink-soft">
             Record updated:{" "}
           </dt>
           <dd className="inline">{formatDate(crisis.updatedAt)}</dd>
         </div>
         {crisis.location ? (
           <div>
-            <dt className="inline font-semibold text-slate-900">Location: </dt>
+            <dt className="inline font-semibold text-ink-soft">Location: </dt>
             <dd className="inline">
               {crisis.location.label} ({crisis.location.precision})
             </dd>
@@ -122,7 +124,7 @@ export default function CrisisCard({
         ) : null}
       </dl>
       {hasOpenOpportunity ? (
-        <p className="mt-3 inline-block rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+        <p className="mt-3 inline-block rounded-full bg-verified-bg px-2.5 py-1 text-xs font-semibold text-verified-text">
           Open opportunities available
         </p>
       ) : null}
@@ -136,7 +138,7 @@ export default function CrisisCard({
               : `Show on map: ${crisis.name}`
           }
           onClick={() => onToggleSelected(crisis)}
-          className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-deep focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           {selected ? "Selected" : "Show on map"}
         </button>
@@ -146,7 +148,7 @@ export default function CrisisCard({
             discoveryParams ?? new URLSearchParams()
           )}
           aria-label={`View crisis profile: ${crisis.name}`}
-          className="inline-flex min-h-11 items-center rounded-md px-4 py-2 font-semibold text-teal-900 underline decoration-2 underline-offset-4 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="inline-flex min-h-11 items-center rounded-md px-4 py-2 font-semibold text-primary-deep underline decoration-2 underline-offset-4 hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           View crisis profile
         </Link>

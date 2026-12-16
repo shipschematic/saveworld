@@ -5,6 +5,8 @@ import {
   getEligibleDonationAppealEntries,
 } from "../../components/donations/donation-discovery";
 import { useDonationDiscoveryState } from "./useDonationDiscoveryState";
+import { CautionNote } from "../../components/primitives/Primitives";
+import { pageTitleClass } from "../../components/primitives/typography";
 import { appealTypeLabel } from "../../components/organizations/organization-labels";
 import {
   APPEAL_TYPES,
@@ -138,10 +140,8 @@ export default function DonatePage({
 
   return (
     <div>
-      <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
-        Donate
-      </h1>
-      <p className="mt-3 max-w-prose text-lg text-slate-700">
+      <h1 className={pageTitleClass}>Donate</h1>
+      <p className="mt-3 max-w-prose text-lg text-body">
         Browse donation appeals connected to crises and organizations,
         understand what each appeal intends to fund and who operates it, then
         follow the official donation destination on the operating
@@ -149,15 +149,10 @@ export default function DonatePage({
       </p>
 
       {dataset.kind === "sample" ? (
-        <p
-          role="note"
-          className="mt-4 max-w-prose rounded-md border border-amber-600 bg-amber-50 px-4 py-3 text-base text-amber-950"
-        >
-          {dataset.label}
-        </p>
+        <CautionNote className="mt-4 max-w-prose">{dataset.label}</CautionNote>
       ) : null}
 
-      <div className="mt-4 max-w-prose rounded-md border border-teal-800 bg-teal-50 px-4 py-3 text-base text-teal-950">
+      <div className="mt-4 max-w-prose rounded-md border border-primary bg-primary-soft px-4 py-3 text-base text-teal-950">
         <p className="font-semibold">
           SAVE THE WORLD does not collect or process donations, never stores
           payment information, and takes no commission.
@@ -169,7 +164,7 @@ export default function DonatePage({
         </p>
       </div>
 
-      <p className="mt-4 max-w-prose text-base text-slate-700">
+      <p className="mt-4 max-w-prose text-base text-body">
         Only appeals whose destination has been verified, with a visible
         last-checked date, are listed. Appeals whose destination cannot be
         verified, whose operating organization is UNVERIFIED, or whose trust
@@ -178,7 +173,7 @@ export default function DonatePage({
         organization&apos;s generic homepage is never presented as a specific
         donation destination.
       </p>
-      <p className="mt-2 max-w-prose text-base text-slate-700">
+      <p className="mt-2 max-w-prose text-base text-body">
         Appeals are listed alphabetically by operating organization — not a
         trust or recommendation ranking, and no organization can purchase a
         favourable position. Trust classification describes the organization
@@ -192,7 +187,7 @@ export default function DonatePage({
         <div>
           <label
             htmlFor="donation-search"
-            className="block text-base font-semibold text-slate-900"
+            className="block text-base font-semibold text-ink-soft"
           >
             Search donation appeals
           </label>
@@ -202,14 +197,14 @@ export default function DonatePage({
             value={filters.searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search by appeal, purpose, organization, or crisis"
-            className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-surface px-3 py-2 text-base text-ink-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
           />
         </div>
 
         <div>
           <label
             htmlFor="donation-crisis-filter"
-            className="block text-base font-semibold text-slate-900"
+            className="block text-base font-semibold text-ink-soft"
           >
             Crisis
           </label>
@@ -217,7 +212,7 @@ export default function DonatePage({
             id="donation-crisis-filter"
             value={filters.crisisId}
             onChange={(event) => setCrisisId(event.target.value)}
-            className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-surface px-3 py-2 text-base text-ink-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <option value="">All crises</option>
             {presentCrises.map((crisis) => (
@@ -231,7 +226,7 @@ export default function DonatePage({
         <div>
           <label
             htmlFor="donation-organization-filter"
-            className="block text-base font-semibold text-slate-900"
+            className="block text-base font-semibold text-ink-soft"
           >
             Organization
           </label>
@@ -239,7 +234,7 @@ export default function DonatePage({
             id="donation-organization-filter"
             value={filters.organizationId}
             onChange={(event) => setOrganizationId(event.target.value)}
-            className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="mt-1 min-h-11 w-full rounded-md border border-slate-400 bg-surface px-3 py-2 text-base text-ink-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <option value="">All organizations</option>
             {presentOrganizations.map((organization) => (
@@ -251,20 +246,20 @@ export default function DonatePage({
         </div>
 
         <fieldset>
-          <legend className="text-base font-semibold text-slate-900">
+          <legend className="text-base font-semibold text-ink-soft">
             Appeal type
           </legend>
           <div className="mt-1 space-y-1">
             {APPEAL_TYPES.map((type: AppealType) => (
               <label
                 key={type}
-                className="flex min-h-11 items-center gap-2 text-base text-slate-800"
+                className="flex min-h-11 items-center gap-2 text-base text-body-strong"
               >
                 <input
                   type="checkbox"
                   checked={filters.appealTypes.includes(type)}
                   onChange={() => toggleAppealType(type)}
-                  className="h-5 w-5 accent-teal-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                  className="h-5 w-5 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 />
                 {appealTypeLabel(type) +
                   facetSuffix(presentAppealTypes.has(type))}
@@ -274,7 +269,7 @@ export default function DonatePage({
         </fieldset>
 
         <fieldset>
-          <legend className="text-base font-semibold text-slate-900">
+          <legend className="text-base font-semibold text-ink-soft">
             Trust classification
           </legend>
           <div className="mt-1 space-y-1">
@@ -282,7 +277,7 @@ export default function DonatePage({
               (classification: TrustClassification) => (
                 <label
                   key={classification}
-                  className="flex min-h-11 items-center gap-2 text-base text-slate-800"
+                  className="flex min-h-11 items-center gap-2 text-base text-body-strong"
                 >
                   <input
                     type="checkbox"
@@ -290,7 +285,7 @@ export default function DonatePage({
                       classification
                     )}
                     onChange={() => toggleTrust(classification)}
-                    className="h-5 w-5 accent-teal-800 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                    className="h-5 w-5 accent-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   />
                   {classification +
                     facetSuffix(
@@ -300,7 +295,7 @@ export default function DonatePage({
               )
             )}
           </div>
-          <p className="mt-1 text-sm text-slate-700">
+          <p className="mt-1 text-sm text-body">
             Only VERIFIED or REVIEWED organizations with a current assessment
             can appear as donation destinations.
           </p>
@@ -310,25 +305,25 @@ export default function DonatePage({
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-4 py-2 font-semibold text-teal-900 hover:bg-teal-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="inline-flex min-h-11 items-center rounded-md border border-primary px-4 py-2 font-semibold text-primary-deep hover:bg-primary-soft focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             Clear search and filters
           </button>
         ) : null}
       </form>
 
-      <p aria-live="polite" className="mt-6 text-base text-slate-700">
+      <p aria-live="polite" className="mt-6 text-base text-body">
         {entries.length === 0
           ? "No eligible donation appeals are listed right now."
           : `${visible.length} of ${entries.length} eligible donation appeals shown.`}
       </p>
 
       {entries.length === 0 ? (
-        <div className="mt-4 max-w-prose rounded-md border border-slate-300 bg-white px-4 py-3">
-          <h2 className="text-lg font-bold text-slate-900">
+        <div className="mt-4 max-w-prose rounded-md border border-line-strong bg-surface px-4 py-3">
+          <h2 className="text-lg font-bold text-ink-soft">
             No eligible donation appeals are listed right now
           </h2>
-          <p className="mt-1 text-base text-slate-700">
+          <p className="mt-1 text-base text-body">
             Appeals are shown only while their destination is verified, their
             last-checked date is recorded, and their operating
             organization&apos;s trust assessment is current. Appeals that no
@@ -343,11 +338,11 @@ export default function DonatePage({
           </p>
         </div>
       ) : visible.length === 0 ? (
-        <div className="mt-4 max-w-prose rounded-md border border-slate-300 bg-white px-4 py-3">
-          <h2 className="text-lg font-bold text-slate-900">
+        <div className="mt-4 max-w-prose rounded-md border border-line-strong bg-surface px-4 py-3">
+          <h2 className="text-lg font-bold text-ink-soft">
             No donation appeals match your filters
           </h2>
-          <p className="mt-1 text-base text-slate-700">
+          <p className="mt-1 text-base text-body">
             Try a different search, crisis, organization, appeal type, or trust
             classification — or use “Clear search and filters” above to see
             every eligible appeal again.

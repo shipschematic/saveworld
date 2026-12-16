@@ -232,7 +232,7 @@ const rawDataset: DomainDataset = {
       name: "SAVE THE WORLD editorial assessments (sample)",
       sourceType: "platform-editorial",
       publisher: "SAVE THE WORLD editorial team",
-      url: "https://saveworld-d4p.pages.dev/sources",
+      url: "https://saveworld.surge.sh/sources",
       description:
         "Internal editorial trust-assessment basis for this sample dataset. In production, trust evidence must reference the underlying official and independent sources directly.",
       reliabilityClassification: "medium",
@@ -1386,6 +1386,3 @@ const rawDataset: DomainDataset = {
  */
 export const sampleDataset: DomainDataset =
   domainDatasetSchema.parse(rawDataset);
-
-/** Alias for later tickets that prefer a SEED_* name. */
-export const SEED_DATASET = sampleDataset;

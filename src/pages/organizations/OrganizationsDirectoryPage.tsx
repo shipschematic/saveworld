@@ -140,12 +140,12 @@ export default function OrganizationsDirectoryPage({
   return (
     <div>
       <h1 className={pageTitleClass}>Organizations</h1>
-      <p className="mt-3 max-w-prose text-lg text-slate-700">
+      <p className="mt-3 max-w-prose text-lg text-body">
         Search and filter humanitarian organizations. Local and international
         organizations are eligible for the same discovery process — organization
         type is descriptive information, not a ranking.
       </p>
-      <p className="mt-2 max-w-prose text-base text-slate-700">
+      <p className="mt-2 max-w-prose text-base text-body">
         Trust classification (is this organization legitimate and accountable?)
         is a separate concept from crisis relevance (is it positioned for this
         crisis or need?). Organizations are listed in alphabetical order.
@@ -165,7 +165,7 @@ export default function OrganizationsDirectoryPage({
           <div>
             <label
               htmlFor="org-search"
-              className="block text-sm font-semibold text-slate-900"
+              className="block text-sm font-semibold text-ink-soft"
             >
               Search organizations by name
             </label>
@@ -175,19 +175,19 @@ export default function OrganizationsDirectoryPage({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Organization name"
-              className="mt-2 min-h-11 w-full rounded-md border border-slate-400 px-3 py-2 text-base text-slate-900"
+              className="mt-2 min-h-11 w-full rounded-md border border-slate-400 px-3 py-2 text-base text-ink-soft"
             />
           </div>
 
           <fieldset>
-            <legend className="text-sm font-semibold text-slate-900">
+            <legend className="text-sm font-semibold text-ink-soft">
               Trust classification
             </legend>
             <div className="mt-2 space-y-2">
               {TRUST_CLASSIFICATIONS.map((c: TrustClassification) => (
                 <label
                   key={c}
-                  className="flex min-h-11 items-center gap-2 text-base text-slate-800"
+                  className="flex min-h-11 items-center gap-2 text-base text-body-strong"
                 >
                   <input
                     type="checkbox"
@@ -202,14 +202,14 @@ export default function OrganizationsDirectoryPage({
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-semibold text-slate-900">
+            <legend className="text-sm font-semibold text-ink-soft">
               Organization type
             </legend>
             <div className="mt-2 space-y-2">
               {ORGANIZATION_TYPES.map((t) => (
                 <label
                   key={t}
-                  className="flex min-h-11 items-center gap-2 text-base text-slate-800"
+                  className="flex min-h-11 items-center gap-2 text-base text-body-strong"
                 >
                   <input
                     type="checkbox"
@@ -224,14 +224,14 @@ export default function OrganizationsDirectoryPage({
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-semibold text-slate-900">
+            <legend className="text-sm font-semibold text-ink-soft">
               Focus area
             </legend>
             <div className="mt-2 space-y-2">
               {NEED_CATEGORIES.map((f) => (
                 <label
                   key={f}
-                  className="flex min-h-11 items-center gap-2 text-base text-slate-800"
+                  className="flex min-h-11 items-center gap-2 text-base text-body-strong"
                 >
                   <input
                     type="checkbox"
@@ -246,14 +246,14 @@ export default function OrganizationsDirectoryPage({
           </fieldset>
 
           <fieldset>
-            <legend className="text-sm font-semibold text-slate-900">
+            <legend className="text-sm font-semibold text-ink-soft">
               Geography
             </legend>
             <div className="mt-2 space-y-2">
               {REGION_IDS.map((r) => (
                 <label
                   key={r}
-                  className="flex min-h-11 items-center gap-2 text-base text-slate-800"
+                  className="flex min-h-11 items-center gap-2 text-base text-body-strong"
                 >
                   <input
                     type="checkbox"
@@ -271,7 +271,7 @@ export default function OrganizationsDirectoryPage({
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex min-h-11 items-center rounded-md border border-teal-800 px-4 py-2 font-semibold text-teal-900 hover:bg-teal-50"
+              className="inline-flex min-h-11 items-center rounded-md border border-primary px-4 py-2 font-semibold text-primary-deep hover:bg-primary-soft"
             >
               Clear search and filters
             </button>
@@ -279,7 +279,7 @@ export default function OrganizationsDirectoryPage({
         </div>
 
         <div>
-          <p aria-live="polite" className="text-sm text-slate-700">
+          <p aria-live="polite" className="text-sm text-body">
             {visible.length}{" "}
             {visible.length === 1 ? "organization" : "organizations"} shown,
             listed alphabetically
@@ -291,7 +291,7 @@ export default function OrganizationsDirectoryPage({
                   ? "No organizations in this dataset"
                   : "No organizations match your search and filters"}
               </h2>
-              <p className="mt-3 max-w-prose text-base text-slate-700">
+              <p className="mt-3 max-w-prose text-base text-body">
                 {published.length === 0
                   ? "This dataset contains no published organizations. That is a limitation of this dataset — it does not mean no organization is active."
                   : "No organizations match the current search and filters. This does not mean no organization is active — try different terms or use “Clear search and filters” in the filter controls above."}
@@ -308,25 +308,25 @@ export default function OrganizationsDirectoryPage({
                 return (
                   <li
                     key={org.id}
-                    className="rounded-lg border border-slate-300 bg-white p-5"
+                    className="rounded-lg border border-line-strong bg-surface p-5"
                   >
                     <div className="flex items-start gap-4">
                       <span
                         aria-hidden="true"
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal-800 text-base font-bold text-white"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-base font-bold text-on-primary"
                       >
                         {organizationMonogram(org.name)}
                       </span>
                       <div className="min-w-0">
-                        <h2 className="text-xl font-bold text-slate-950">
+                        <h2 className="text-xl font-bold text-ink">
                           <Link
                             to={`/organizations/${org.slug}`}
-                            className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-teal-800"
+                            className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-primary"
                           >
                             {org.name}
                           </Link>
                         </h2>
-                        <p className="mt-1 text-sm font-medium text-slate-700">
+                        <p className="mt-1 text-sm font-medium text-body">
                           {organizationTypeLabel(org.organizationType)}
                           {" · "}
                           {org.geographicOperations.map(regionLabel).join(", ")}
@@ -337,21 +337,21 @@ export default function OrganizationsDirectoryPage({
                             now={referenceInstant}
                           />
                         </div>
-                        <p className="mt-3 max-w-prose text-base text-slate-700">
+                        <p className="mt-3 max-w-prose text-base text-body">
                           {org.description}
                         </p>
-                        <p className="mt-2 text-sm text-slate-700">
+                        <p className="mt-2 text-sm text-body">
                           Focus:{" "}
                           {org.focusAreas.map(needCategoryLabel).join(", ")}
                         </p>
                         {relCount > 0 ? (
-                          <p className="mt-1 text-sm text-slate-700">
+                          <p className="mt-1 text-sm text-body">
                             {relCount} documented crisis{" "}
                             {relCount === 1 ? "relationship" : "relationships"}{" "}
                             (crisis relevance, separate from trust)
                           </p>
                         ) : (
-                          <p className="mt-1 text-sm text-slate-700">
+                          <p className="mt-1 text-sm text-body">
                             No documented crisis relationship in this dataset
                           </p>
                         )}

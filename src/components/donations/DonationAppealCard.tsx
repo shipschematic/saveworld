@@ -82,32 +82,32 @@ export default function DonationAppealCard({
   );
 
   return (
-    <article className="rounded-lg border border-slate-300 bg-white px-5 py-4 shadow-sm">
-      <h3 className="text-lg font-bold text-slate-900">{appeal.title}</h3>
-      <p className="mt-1 text-base text-slate-800">{appeal.description}</p>
+    <article className="rounded-lg border border-line-strong bg-surface px-5 py-4 shadow-sm">
+      <h3 className="text-lg font-bold text-ink-soft">{appeal.title}</h3>
+      <p className="mt-1 text-base text-body-strong">{appeal.description}</p>
 
-      <p className="mt-2 text-base text-slate-800">
+      <p className="mt-2 text-base text-body-strong">
         <span className="font-semibold">Purpose:</span> {appeal.purpose}
       </p>
-      <p className="mt-1 text-base text-slate-800">
+      <p className="mt-1 text-base text-body-strong">
         <span className="font-semibold">Appeal type:</span>{" "}
         {appealTypeLabel(appeal.appealType)}
       </p>
-      <p className="mt-1 text-base text-slate-800">
+      <p className="mt-1 text-base text-body-strong">
         <span className="font-semibold">Operating organization:</span>{" "}
         <Link
           to={`/organizations/${organization.slug}`}
-          className="font-semibold text-teal-900 underline hover:text-teal-700 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+          className="font-semibold text-primary-deep underline hover:text-teal-700 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           {organization.name}
         </Link>
       </p>
       {crisis !== null ? (
-        <p className="mt-1 text-base text-slate-800">
+        <p className="mt-1 text-base text-body-strong">
           <span className="font-semibold">Crisis:</span>{" "}
           <Link
             to={`/crises/${crisis.slug}`}
-            className="font-semibold text-teal-900 underline hover:text-teal-700 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="font-semibold text-primary-deep underline hover:text-teal-700 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {crisis.name}
           </Link>
@@ -117,12 +117,12 @@ export default function DonationAppealCard({
       <p className="mt-2 flex flex-wrap items-center gap-2">
         <TrustBadge assessment={entry.trustAssessment} now={referenceInstant} />
       </p>
-      <p className="mt-1 text-sm text-slate-700">
+      <p className="mt-1 text-sm text-body">
         Trust classification describes the organization only; it says nothing
         about crisis relevance.
       </p>
 
-      <ul className="mt-3 space-y-1 text-base text-slate-800">
+      <ul className="mt-3 space-y-1 text-base text-body-strong">
         <li>Funds requested: {formatMoneyAmount(appeal.funding.requested)}</li>
         <li>Funds pledged: {formatMoneyAmount(appeal.funding.pledged)}</li>
         <li>Funds received: {formatMoneyAmount(appeal.funding.received)}</li>
@@ -131,16 +131,16 @@ export default function DonationAppealCard({
           {formatAssistanceDelivered(appeal.funding.assistanceDelivered)}
         </li>
       </ul>
-      <p className="mt-2 text-sm text-slate-700">
+      <p className="mt-2 text-sm text-body">
         A pledge or a click is never aid delivered. Reported amounts stay
         distinct from assistance delivered.
       </p>
 
-      <p className="mt-3 text-base text-slate-800">
+      <p className="mt-3 text-base text-body-strong">
         <span className="font-semibold">Destination verification:</span>{" "}
         {capitalizeWord(appeal.destinationVerificationStatus)}
       </p>
-      <p className="text-base text-slate-800">
+      <p className="text-base text-body-strong">
         <span className="font-semibold">Destination last checked:</span>{" "}
         {formatDate(appeal.destinationLastCheckedAt)}
       </p>
@@ -151,11 +151,11 @@ export default function DonationAppealCard({
             href={appeal.officialDestinationUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center rounded-md bg-teal-800 px-5 py-2 font-semibold text-white hover:bg-teal-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+            className="inline-flex min-h-11 items-center rounded-md bg-primary px-5 py-2 font-semibold text-on-primary hover:bg-primary-deep focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             Donate through {organization.name} (external)
           </a>
-          <span className="mt-2 block text-sm text-slate-700">
+          <span className="mt-2 block text-sm text-body">
             Official destination operated by {organization.name}. Donations are
             processed by the organization, never by SAVE THE WORLD. SAVE THE
             WORLD does not collect donations or store payment information, and
@@ -163,7 +163,7 @@ export default function DonationAppealCard({
           </span>
         </p>
       ) : (
-        <p className="mt-3 text-base text-slate-800">
+        <p className="mt-3 text-base text-body-strong">
           Donation destination withheld: the recorded destination is the
           organization&apos;s generic homepage, not a specific verified donation
           destination. No donation link is shown.
@@ -178,7 +178,7 @@ export default function DonationAppealCard({
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center font-semibold text-teal-900 underline hover:text-teal-700 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal-800"
+                className="inline-flex min-h-11 items-center font-semibold text-primary-deep underline hover:text-teal-700 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 Organization reporting — {organization.name} (external)
               </a>
@@ -187,7 +187,7 @@ export default function DonationAppealCard({
         </ul>
       ) : null}
 
-      <p className="mt-3 text-sm text-slate-600">
+      <p className="mt-3 text-sm text-muted">
         Source: {sourceNames} · Published{" "}
         {formatDate(appeal.attribution.publishedAt)} · Last reviewed{" "}
         {formatDate(appeal.attribution.reviewedAt)} · Confidence:{" "}

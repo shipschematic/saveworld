@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SAVE THE WORLD">
+  <rect width="64" height="64" rx="14" fill="#115e59"/>
+  <circle cx="32" cy="32" r="17" fill="none" stroke="#ffffff" stroke-width="3"/>
+  <ellipse cx="32" cy="32" rx="8" ry="17" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+  <path d="M15 32h34M19.5 21.5h25M19.5 42.5h25" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+</svg>
