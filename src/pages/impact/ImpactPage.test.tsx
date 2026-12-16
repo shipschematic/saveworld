@@ -117,10 +117,21 @@ describe("Humanity in Action impact page", () => {
     expect(
       wfp.getByText(/no evidence references are recorded/i)
     ).toBeInTheDocument();
-
-    // Seed page contains no independently-verified claim at all.
     expect(
-      screen.queryByText(/independently verified/i)
+      wfp.getByText(/no evidence linked — not independently verified/i)
+    ).toBeInTheDocument();
+    expect(wfp.getByText("Evidence trail")).toBeInTheDocument();
+    expect(wfp.queryByText("Independently verified")).not.toBeInTheDocument();
+
+    // Seed page has no independently-verified group or badge; the phrase
+    // above appears only inside the explicit no-evidence limitation.
+    expect(
+      screen.queryByRole("heading", {
+        name: /independently verified outcomes/i,
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Independently verified")
     ).not.toBeInTheDocument();
   });
 
@@ -148,13 +159,35 @@ describe("Humanity in Action impact page", () => {
       verified.getByRole("link", { name: /original reference \(external\)/i })
     ).toHaveAttribute("href", "https://example.org/independent-audit");
     expect(verified.getByText(/distribution gaps remain/i)).toBeInTheDocument();
+    // Evidence trail is inspectable: claim, source attribution, scope,
+    // evidence verification/confidence and both dates.
+    expect(verified.getByText("Evidence trail")).toBeInTheDocument();
+    expect(verified.getByText(/source publisher:\s*wfp/i)).toBeInTheDocument();
+    expect(
+      verified.getByText(/geographic scope:\s*sudan/i)
+    ).toBeInTheDocument();
+    expect(
+      verified.getByText(/verification:\s*confirmed/i)
+    ).toBeInTheDocument();
+    expect(
+      verified.getByText(/published 1 may 2026; retrieved 10 june 2026/i)
+    ).toBeInTheDocument();
+    // Verified card sits under the independently-verified group heading.
+    const verifiedHeading = screen.getByRole("heading", {
+      name: /verified sample distribution/i,
+    });
+    expect(
+      verifiedHeading.closest("section")?.querySelector("h2")?.textContent
+    ).toMatch(/independently verified outcomes/i);
 
     const reported = cardFor(/emergency food assistance in sudan/i);
     expect(
       reported.getAllByText(/organization-reported/i).length
     ).toBeGreaterThan(0);
+    // No independently-verified badge on the organization-reported card
+    // (the phrase may appear only in its no-evidence limitation).
     expect(
-      reported.queryByText(/independently verified/i)
+      reported.queryByText("Independently verified")
     ).not.toBeInTheDocument();
   });
 
@@ -193,16 +226,132 @@ describe("Humanity in Action impact page", () => {
     renderImpact(edgeDataset);
     const card = cardFor(/verified label without evidence/i);
     expect(
-      card.getByText(
-        /no evidence references are recorded — treat with caution/i
-      )
-    ).toBeInTheDocument();
+      card.getAllByText(/no evidence linked — not independently verified/i)
+        .length
+    ).toBeGreaterThan(0);
     expect(
-      card.getByText(/no evidence references are recorded for this result/i)
+      card.getAllByText(/no evidence references are recorded for this result/i)
+        .length
+    ).toBeGreaterThan(0);
+    // Not conflated with verified outcomes: no verified badge, and the
+    // card lives under the no-linked-evidence group, not the verified one.
+    expect(card.queryByText("Independently verified")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", {
+        name: /independently verified outcomes/i,
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /no linked evidence/i })
     ).toBeInTheDocument();
     expect(card.getAllByText(/this record is stale/i).length).toBeGreaterThan(
       0
     );
     expect(card.getAllByText(/freshness:\s*stale/i).length).toBeGreaterThan(0);
+  });
+
+  it("treats a verified-labelled record whose evidence references do not resolve as having no linked evidence", () => {
+    const unresolvedDataset: DomainDataset = {
+      ...sampleDataset,
+      impactRecords: [
+        {
+          ...verifiedImpact,
+          id: "impact-verified-unresolved",
+          programmeName: "Verified label unresolved evidence (sample)",
+          evidenceIds: ["ev-does-not-exist"],
+        },
+      ],
+    };
+    renderImpact(unresolvedDataset);
+    const card = cardFor(/verified label unresolved evidence/i);
+    expect(
+      card.getAllByText(/no evidence linked — not independently verified/i)
+        .length
+    ).toBeGreaterThan(0);
+    expect(card.getAllByText(/could not be resolved/i).length).toBeGreaterThan(
+      0
+    );
+    expect(card.queryByText("Independently verified")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", {
+        name: /independently verified outcomes/i,
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      card.queryByText(/confirmed by the evidence/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps an organization-reported record organization-reported even when evidence is linked", () => {
+    const reportedWithEvidence: DomainDataset = {
+      ...verifiedDataset,
+      impactRecords: [
+        {
+          ...verifiedImpact,
+          id: "impact-reported-with-evidence",
+          programmeName: "Reported with linked evidence (sample)",
+          verificationStatus: "organization-reported",
+          evidenceIds: ["ev-impact-sample"],
+        },
+      ],
+    };
+    renderImpact(reportedWithEvidence);
+    const card = cardFor(/reported with linked evidence/i);
+    expect(card.getByText("Organization-reported")).toBeInTheDocument();
+    expect(card.queryByText("Independently verified")).not.toBeInTheDocument();
+    expect(
+      card.getByText(/not verified by an independent source/i)
+    ).toBeInTheDocument();
+    // Linked evidence is shown with its own status; it does not upgrade
+    // the record's presentation.
+    expect(
+      card.getByText(/independent audit sample confirms/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", {
+        name: /independently verified outcomes/i,
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps funds requested, pledged, received and assistance delivered strictly distinct", () => {
+    renderImpact();
+    expect(
+      screen.getByText(
+        /funds requested, funds pledged, funds received and assistance delivered are distinct measures/i
+      )
+    ).toBeInTheDocument();
+
+    const fundingDataset: DomainDataset = {
+      ...sampleDataset,
+      impactRecords: [
+        {
+          ...verifiedImpact,
+          id: "impact-reported-funding",
+          programmeName: "Reported funding sample (sample)",
+          category: "reported-funding",
+          verificationStatus: "organization-reported",
+          evidenceIds: [],
+          result: {
+            value: null,
+            unit: null,
+            status: "unknown",
+            confidence: "low",
+          },
+        },
+      ],
+    };
+    renderImpact(fundingDataset);
+    const card = cardFor(/reported funding sample/i);
+    expect(card.getAllByText(/reported funding/i).length).toBeGreaterThan(0);
+    expect(
+      card.getByText(/not, by itself, assistance delivered/i)
+    ).toBeInTheDocument();
+    expect(
+      card.getByText(/unknown — quantity not recorded/i)
+    ).toBeInTheDocument();
+    expect(
+      card.queryByText(/assistance delivered \(/i)
+    ).not.toBeInTheDocument();
   });
 });

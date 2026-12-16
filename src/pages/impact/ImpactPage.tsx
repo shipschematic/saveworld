@@ -14,36 +14,66 @@ import {
   resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
+  type EvidenceRecord,
   type ImpactRecord,
-  type ImpactVerificationStatus,
   type ReferenceInstantInput,
 } from "../../domain";
 
 /**
  * Humanity in Action — impact records (ticket 10, spec §§4.4H, 4.6
- * Impact record, 4.13).
+ * Impact record, 4.13; ticket 25 evidence trail).
  *
  * Every record shows its category and definition, result quantity and
  * unit where recorded (unknown stays unknown — never zero, never an
  * outcome), reporting period, the organization that reported it, the
- * related crisis, evidence references (or an explicit statement that
- * none are recorded), remaining challenges, and attribution with
- * freshness. Organization-reported results are labelled as such and
- * never presented as verified outcomes. Clicks, shares, sign-ups and
- * pledges are never presented as aid delivered; no outcome counters
- * are rendered.
+ * related crisis, an evidence trail (linked evidence with its source,
+ * dates and own verification status, or an explicit "no evidence
+ * linked" limitation), remaining challenges, and attribution with
+ * freshness. A record labelled independently verified but linking to
+ * no resolvable evidence is grouped and badged as not independently
+ * verified, never with verified outcomes. Organization-reported
+ * results stay organization-reported even when evidence is linked.
+ * Funds requested, pledged and received are distinct stages and are
+ * never merged with assistance delivered; clicks, shares, sign-ups
+ * and pledges are never presented as aid delivered; no outcome
+ * counters are rendered.
  */
 
+type PresentationGroupId =
+  | "independently-verified"
+  | "organization-reported"
+  | "no-linked-evidence"
+  | "unverified";
+
 const GROUPS: Array<{
-  status: ImpactVerificationStatus;
+  status: PresentationGroupId;
   heading: string;
+  description: string;
 }> = [
   {
     status: "independently-verified",
     heading: "Independently verified outcomes",
+    description:
+      "Each result below links to inspectable evidence in its evidence trail, shown with the evidence source, dates and its own verification status.",
   },
-  { status: "organization-reported", heading: "Organization-reported results" },
-  { status: "unverified", heading: "Unverified results" },
+  {
+    status: "organization-reported",
+    heading: "Organization-reported results",
+    description:
+      "Reported by the organization itself. These results are labelled organization-reported and are not presented as verified outcomes, even when evidence is linked.",
+  },
+  {
+    status: "no-linked-evidence",
+    heading: "No linked evidence — not independently verified",
+    description:
+      "These records link to no resolvable evidence in this dataset, so they are shown separately and must not be read as verified outcomes.",
+  },
+  {
+    status: "unverified",
+    heading: "Unverified results",
+    description:
+      "No independent verification is recorded for these results in this dataset.",
+  },
 ];
 
 const badgeClass =
@@ -52,20 +82,46 @@ const staleBadgeClass =
   "inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900";
 
 function verificationNote(
-  status: ImpactVerificationStatus,
+  record: ImpactRecord,
   organizationName: string,
-  evidenceCount: number
+  resolvableEvidenceCount: number
 ): string {
-  switch (status) {
+  switch (record.verificationStatus) {
     case "independently-verified":
-      return evidenceCount > 0
-        ? "Confirmed by the evidence references shown below."
-        : "Labelled independently verified in this dataset, but no evidence references are recorded — treat with caution.";
+      if (resolvableEvidenceCount > 0) {
+        return "Confirmed by the evidence references shown in the evidence trail below.";
+      }
+      return record.evidenceIds.length === 0
+        ? "Labelled independently verified in this dataset, but no evidence linked — not independently verified. No evidence references are recorded for this result — treat with caution."
+        : "Labelled independently verified in this dataset, but no evidence linked — not independently verified. Every evidence reference recorded for this result could not be resolved in this dataset — treat with caution.";
     case "organization-reported":
-      return `${organizationName} reported this result itself — it is not verified by an independent source.`;
+      return resolvableEvidenceCount > 0
+        ? `${organizationName} reported this result itself — it is not verified by an independent source. Linked evidence is shown below with its own verification status and does not change this record's organization-reported presentation.`
+        : `${organizationName} reported this result itself — it is not verified by an independent source.`;
     case "unverified":
-      return "This result is unverified in this dataset.";
+      return resolvableEvidenceCount > 0
+        ? "This result is unverified in this dataset. Linked evidence is shown below with its own verification status and does not by itself verify this result."
+        : "This result is unverified in this dataset.";
   }
+}
+
+/**
+ * Presentation group for a record. Only an independently-verified
+ * record with at least one resolvable evidence record is presented
+ * as a verified outcome; a verified-labelled record without
+ * resolvable evidence falls into the no-linked-evidence group.
+ */
+function presentationGroupId(
+  record: ImpactRecord,
+  resolvableEvidenceCount: number
+): PresentationGroupId {
+  if (
+    record.verificationStatus === "independently-verified" &&
+    resolvableEvidenceCount === 0
+  ) {
+    return "no-linked-evidence";
+  }
+  return record.verificationStatus;
 }
 
 export default function ImpactPage({
@@ -94,10 +150,21 @@ export default function ImpactPage({
     [dataset]
   );
 
+  function resolvableEvidence(record: ImpactRecord): EvidenceRecord[] {
+    return record.evidenceIds.flatMap((evidenceId) => {
+      const evidence = evidenceById.get(evidenceId);
+      return evidence ? [evidence] : [];
+    });
+  }
+
   const groups = GROUPS.map((group) => ({
     ...group,
     records: dataset.impactRecords
-      .filter((record) => record.verificationStatus === group.status)
+      .filter(
+        (record) =>
+          presentationGroupId(record, resolvableEvidence(record).length) ===
+          group.status
+      )
       .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
   })).filter((group) => group.records.length > 0);
 
@@ -111,6 +178,12 @@ export default function ImpactPage({
     const isStale = freshness === "stale";
     const categoryLabel = IMPACT_CATEGORY_LABELS[record.category];
     const unitLabel = record.result.unit ?? "unit not recorded";
+    const linkedEvidence = resolvableEvidence(record);
+    const unresolvedEvidenceIds = record.evidenceIds.filter(
+      (evidenceId) => !evidenceById.has(evidenceId)
+    );
+    const hasNoLinkedEvidence = linkedEvidence.length === 0;
+    const groupId = presentationGroupId(record, linkedEvidence.length);
     return (
       <li
         key={record.id}
@@ -124,17 +197,20 @@ export default function ImpactPage({
             {record.programmeName}
           </h3>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <VerificationBadge status={record.verificationStatus} />
+            {groupId === "no-linked-evidence" ? (
+              <>
+                <VerificationBadge status="unverified" />
+                <span className={staleBadgeClass}>No evidence linked</span>
+              </>
+            ) : (
+              <VerificationBadge status={record.verificationStatus} />
+            )}
             <span className={isStale ? staleBadgeClass : badgeClass}>
               Freshness: {freshnessLabel(freshness)}
             </span>
           </div>
           <p className="mt-2 text-base text-slate-800">
-            {verificationNote(
-              record.verificationStatus,
-              organizationName,
-              record.evidenceIds.length
-            )}
+            {verificationNote(record, organizationName, linkedEvidence.length)}
           </p>
           {isStale ? (
             <p className="mt-2 max-w-prose text-base font-semibold text-amber-900">
@@ -160,6 +236,17 @@ export default function ImpactPage({
               <dt className="font-semibold">Reported result</dt>
               <dd>{formatImpactResult(record.result)}</dd>
             </div>
+            {record.category === "reported-funding" ? (
+              <div>
+                <dt className="font-semibold">Funding stage</dt>
+                <dd>
+                  This is a reported funding figure as recorded for this
+                  programme. It is not, by itself, assistance delivered, and
+                  funds requested, funds pledged and funds received are distinct
+                  stages that are not merged here.
+                </dd>
+              </div>
+            ) : null}
             <div>
               <dt className="font-semibold">Reporting period</dt>
               <dd>
@@ -214,15 +301,26 @@ export default function ImpactPage({
 
           <div className="mt-4">
             <h4 className="text-base font-semibold text-slate-900">
-              Evidence references
+              Evidence trail
             </h4>
-            {record.evidenceIds.length === 0 ? (
+            {hasNoLinkedEvidence ? (
               <p className="mt-1 text-base text-slate-700">
-                No evidence references are recorded for this result. It must not
-                be read as a verified outcome.
+                No evidence linked — not independently verified.{" "}
+                {record.evidenceIds.length === 0
+                  ? "No evidence references are recorded for this result."
+                  : "Evidence references are recorded for this result, but none could be resolved in this dataset, so there is no inspectable evidence basis for this result."}{" "}
+                It must not be read as a verified outcome.
               </p>
-            ) : (
-              <ul className="mt-2 list-disc space-y-2 pl-5 text-base text-slate-700">
+            ) : unresolvedEvidenceIds.length > 0 ? (
+              <p className="mt-1 text-base text-slate-700">
+                Some evidence references recorded for this result could not be
+                resolved in this dataset and provide no evidence basis. The
+                resolved evidence is shown below; unresolved references are
+                listed honestly rather than counted as evidence.
+              </p>
+            ) : null}
+            {record.evidenceIds.length > 0 ? (
+              <ul className="mt-2 list-disc space-y-3 pl-5 text-base text-slate-700">
                 {record.evidenceIds.map((evidenceId) => {
                   const evidence = evidenceById.get(evidenceId);
                   if (!evidence) {
@@ -238,7 +336,11 @@ export default function ImpactPage({
                     <li key={evidenceId}>
                       <span>{evidence.claim}</span>{" "}
                       <span className="text-slate-600">
-                        (Source: {source?.name ?? evidence.sourceId};
+                        (Source: {source?.name ?? evidence.sourceId}
+                        {source
+                          ? `; source publisher: ${source.publisher}; source type: ${source.sourceType}`
+                          : ` (${evidence.sourceId} — source record could not be resolved)`}
+                        ; geographic scope: {evidence.geographicScope};
                         verification: {evidence.verificationStatus}; confidence:{" "}
                         {evidence.confidence}; published{" "}
                         {formatDate(evidence.publishedAt)}; retrieved{" "}
@@ -253,12 +355,17 @@ export default function ImpactPage({
                         >
                           Original reference (external)
                         </a>
-                      ) : null}
+                      ) : (
+                        <span className="text-slate-600">
+                          No original reference link is recorded for this
+                          evidence.
+                        </span>
+                      )}
                     </li>
                   );
                 })}
               </ul>
-            )}
+            ) : null}
           </div>
 
           <div className="mt-4">
@@ -296,7 +403,11 @@ export default function ImpactPage({
         className="mt-4 max-w-prose rounded-md bg-slate-50 px-4 py-3 text-base text-slate-800"
       >
         How to read these figures: clicks, shares, sign-ups and pledges are
-        never presented as aid delivered. Every figure below carries its
+        never presented as aid delivered. Funds requested, funds pledged, funds
+        received and assistance delivered are distinct measures and are never
+        merged or substituted for one another: a funding figure at any stage is
+        not assistance delivered, and no click, share, sign-up or pledge is
+        counted as assistance delivered. Every figure below carries its
         definition, reporting period and evidence status; an
         organization-reported result is reported by that organization and is not
         presented as a verified outcome.
@@ -338,6 +449,9 @@ export default function ImpactPage({
             >
               {group.heading}
             </h2>
+            <p className="mt-2 max-w-prose text-base text-slate-700">
+              {group.description}
+            </p>
             <ul className="mt-4 space-y-6">
               {group.records.map(renderRecord)}
             </ul>
