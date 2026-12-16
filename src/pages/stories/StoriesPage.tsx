@@ -1,5 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import PageFindControl from "../../components/find/PageFindControl";
 import AttributionLine from "../../components/stories/AttributionLine";
 import RelatedEntities from "../../components/stories/RelatedEntities";
 import SampleDataNote from "../../components/stories/SampleDataNote";
@@ -10,10 +11,12 @@ import {
 } from "../../components/stories/story-labels";
 import {
   getAttributionFreshness,
+  matchesSearchQuery,
   resolveReferenceInstant,
   sampleDataset,
   type DomainDataset,
   type ReferenceInstantInput,
+  type Story,
 } from "../../domain";
 
 /**
@@ -61,6 +64,37 @@ export default function StoriesPage({
         Date.parse(a.publishedAt ?? a.attribution.publishedAt)
     );
 
+  // Page-local find (ticket 36): filters the published stories already
+  // listed, in place, reusing the #30 matching semantics read-only.
+  // Published-only is unchanged — drafts/withdrawn are never searched
+  // or listed — and order is preserved (filter, never re-rank).
+  const [findQuery, setFindQuery] = useState("");
+  const findActive = findQuery.trim().length > 0;
+
+  function storyFindFields(story: Story): string[] {
+    const crisis = story.crisisId ? crisesById.get(story.crisisId) : undefined;
+    return [
+      story.title,
+      story.summary,
+      story.body,
+      STORY_CATEGORY_LABELS[story.category],
+      story.category,
+      crisis?.name ?? "",
+      ...story.organizationIds.map(
+        (id) => organizationsById.get(id)?.name ?? id
+      ),
+      ...story.attribution.sourceIds.map(
+        (id) => sourcesById.get(id)?.name ?? id
+      ),
+    ];
+  }
+
+  const visibleStories = findActive
+    ? publishedStories.filter((story) =>
+        matchesSearchQuery(storyFindFields(story), findQuery)
+      )
+    : publishedStories;
+
   return (
     <div>
       <h1 className="text-4xl font-extrabold tracking-tight text-slate-950">
@@ -80,6 +114,21 @@ export default function StoriesPage({
       </p>
 
       <SampleDataNote dataset={dataset} />
+
+      {publishedStories.length > 0 ? (
+        <PageFindControl
+          id="stories-find"
+          label="Find within listed stories"
+          placeholder="Story title, summary, crisis or organization"
+          query={findQuery}
+          onQueryChange={setFindQuery}
+          statusText={
+            findActive
+              ? `${visibleStories.length} of ${publishedStories.length} published stories shown`
+              : null
+          }
+        />
+      ) : null}
 
       {publishedStories.length === 0 ? (
         <section aria-labelledby="no-stories-heading" className="py-10">
@@ -102,9 +151,24 @@ export default function StoriesPage({
             </Link>
           </p>
         </section>
+      ) : visibleStories.length === 0 ? (
+        <section aria-labelledby="no-stories-match-heading" className="py-10">
+          <h2
+            id="no-stories-match-heading"
+            className="text-2xl font-bold text-slate-900"
+          >
+            No published stories match your find
+          </h2>
+          <p className="mt-3 max-w-prose text-base text-slate-700">
+            No listed published stories match “{findQuery.trim()}”. This only
+            means no listed record matches those terms in this dataset — it does
+            not mean nothing has happened, and it is not evidence that there is
+            no need. Try different terms or clear the find.
+          </p>
+        </section>
       ) : (
         <ul className="mt-8 space-y-6">
-          {publishedStories.map((story) => {
+          {visibleStories.map((story) => {
             const freshness = getAttributionFreshness(
               story.attribution,
               referenceNow

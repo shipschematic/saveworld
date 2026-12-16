@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import PageFindControl from "../../components/find/PageFindControl";
 import {
   computeFreshness,
+  matchesSearchQuery,
   resolveReferenceInstant,
   sampleDataset,
   type ReferenceInstantInput,
@@ -141,6 +144,60 @@ export default function SourcesPage({
   const evidenceSortedByPublication = [...dataset.evidenceRecords].sort(
     (x, y) => x.publishedAt.localeCompare(y.publishedAt)
   );
+
+  // Page-local find (ticket 36): one control filtering both listed
+  // registries in place, reusing #30 matching semantics read-only.
+  // Attribution is part of every card and is never stripped by a
+  // match; order within each list is preserved (filter, never
+  // re-rank). Unlike global search (#30), which deliberately does
+  // not index evidence claims, page find only filters records
+  // already listed on this page.
+  const [findQuery, setFindQuery] = useState("");
+  const findActive = findQuery.trim().length > 0;
+
+  function sourceFindFields(source: Source): string[] {
+    return [
+      source.name,
+      source.publisher,
+      source.description,
+      sourceTypeLabel(source.sourceType),
+      source.sourceType,
+      source.applicableGeographicScope,
+      source.reliabilityClassification,
+      source.isOfficialSource ? "official source" : "",
+      source.url,
+      source.id,
+    ];
+  }
+
+  const sourcesById = new Map(dataset.sources.map((s) => [s.id, s]));
+
+  function evidenceFindFields(evidence: EvidenceRecord): string[] {
+    const source = sourcesById.get(evidence.sourceId);
+    return [
+      evidence.claim,
+      source?.name ?? evidence.sourceId,
+      source?.publisher ?? "",
+      evidence.geographicScope,
+      evidence.verificationStatus,
+      evidence.confidence,
+      evidence.relatedEntityType,
+      evidence.relatedEntityId,
+    ];
+  }
+
+  const visibleSources = findActive
+    ? dataset.sources.filter((source) =>
+        matchesSearchQuery(sourceFindFields(source), findQuery)
+      )
+    : dataset.sources;
+  const visibleEvidence = findActive
+    ? evidenceSortedByPublication.filter((evidence) =>
+        matchesSearchQuery(evidenceFindFields(evidence), findQuery)
+      )
+    : evidenceSortedByPublication;
+  const noMatchesAtAll =
+    findActive && visibleSources.length === 0 && visibleEvidence.length === 0;
   return (
     <div>
       <h1 className={pageHeadingClass}>Sources</h1>
@@ -170,9 +227,44 @@ export default function SourcesPage({
         </p>
       ) : null}
 
+      {dataset.sources.length + dataset.evidenceRecords.length > 0 ? (
+        <PageFindControl
+          id="sources-find"
+          label="Find within listed sources and evidence"
+          placeholder="Source name, publisher or evidence claim"
+          query={findQuery}
+          onQueryChange={setFindQuery}
+          statusText={
+            findActive
+              ? `${visibleSources.length} of ${dataset.sources.length} sources and ${visibleEvidence.length} of ${dataset.evidenceRecords.length} evidence records shown`
+              : null
+          }
+        />
+      ) : null}
+
+      {noMatchesAtAll ? (
+        <section aria-labelledby="no-sources-match-heading" className="py-10">
+          <h2
+            id="no-sources-match-heading"
+            className="text-2xl font-bold text-slate-900"
+          >
+            No sources or evidence records match your find
+          </h2>
+          <p className="mt-3 max-w-prose text-base text-slate-700">
+            No listed source or evidence record matches “{findQuery.trim()}”.
+            This only means no listed record matches those terms in this dataset
+            — it does not mean no source or evidence exists, and it is not
+            evidence that there is no need. Try different terms or clear the
+            find.
+          </p>
+        </section>
+      ) : null}
+
       <section aria-labelledby="registry-heading" className="mt-10">
         <h2 id="registry-heading" className={sectionHeadingClass}>
-          Source registry ({dataset.sources.length} sources)
+          {findActive
+            ? `Source registry (${visibleSources.length} of ${dataset.sources.length} sources)`
+            : `Source registry (${dataset.sources.length} sources)`}
         </h2>
         <p className={bodyClass}>
           For each source: its identity and category, publisher, URL, applicable
@@ -187,9 +279,14 @@ export default function SourcesPage({
             No sources are recorded in this dataset. Absence of a source record
             here is not evidence that no source exists.
           </p>
+        ) : visibleSources.length === 0 ? (
+          <p className={bodyClass}>
+            No listed sources match “{findQuery.trim()}”. Try different terms or
+            clear the find.
+          </p>
         ) : (
           <ul className="mt-4 space-y-4">
-            {dataset.sources.map((source) => (
+            {visibleSources.map((source) => (
               <SourceCard
                 key={source.id}
                 source={source}
@@ -202,7 +299,9 @@ export default function SourcesPage({
 
       <section aria-labelledby="evidence-heading" className="mt-10">
         <h2 id="evidence-heading" className={sectionHeadingClass}>
-          Evidence records ({dataset.evidenceRecords.length})
+          {findActive
+            ? `Evidence records (${visibleEvidence.length} of ${dataset.evidenceRecords.length})`
+            : `Evidence records (${dataset.evidenceRecords.length})`}
         </h2>
         <p className={bodyClass}>
           Evidence records tie individual claims to the source behind them: the
@@ -218,9 +317,14 @@ export default function SourcesPage({
           <p className={bodyClass}>
             No evidence records are recorded in this dataset.
           </p>
+        ) : visibleEvidence.length === 0 ? (
+          <p className={bodyClass}>
+            No listed evidence records match “{findQuery.trim()}”. Try different
+            terms or clear the find.
+          </p>
         ) : (
           <ul className="mt-4 space-y-4">
-            {evidenceSortedByPublication.map((evidence) => (
+            {visibleEvidence.map((evidence) => (
               <EvidenceCard
                 key={evidence.id}
                 evidence={evidence}

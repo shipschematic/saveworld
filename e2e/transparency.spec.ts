@@ -30,3 +30,19 @@ test("transparency pages render real content and cross-link", async ({
   await expect(page.getByText(/Evidence records/).first()).toBeVisible();
   await expect(page.getByText(/not live crisis information/i)).toBeVisible();
 });
+
+test("find within Sources filters registry and evidence, keeps attribution; clearing restores", async ({
+  page,
+}) => {
+  await page.goto("/sources");
+  const find = page.getByRole("searchbox", { name: /Find within/ });
+  await expect(find).toBeVisible();
+  await find.fill("reliefweb");
+  await expect(page.getByText(/ReliefWeb/).first()).toBeVisible();
+  await expect(page.getByText(/Publisher/).first()).toBeVisible();
+  await expect(page.getByText(/UNHCR Data Portal/)).toHaveCount(0);
+  await expect(page.getByText(/1 of \d+ sources/).first()).toBeVisible();
+
+  await page.getByRole("button", { name: /Clear find/ }).click();
+  await expect(page.getByText(/UNHCR Data Portal/).first()).toBeVisible();
+});

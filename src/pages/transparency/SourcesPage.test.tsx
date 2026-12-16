@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import SourcesPage from "./SourcesPage";
@@ -40,6 +41,67 @@ describe("sources page (ticket 11)", () => {
     expect(screen.getAllByText(/retrieved/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/reviewed/i).length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/coming soon|lorem/i);
+  });
+
+  it("find filters the source registry and evidence records together, keeps attribution visible, and clearing restores both lists", async () => {
+    const user = userEvent.setup();
+    renderSources();
+    const input = screen.getByRole("searchbox", {
+      name: /find within listed sources and evidence/i,
+    });
+    await user.type(input, "reliefweb");
+    // ReliefWeb source card stays, with its attribution visible.
+    const reliefCard = screen
+      .getAllByText("ReliefWeb")[0]
+      .closest("li, article, div");
+    expect(reliefCard).not.toBeNull();
+    expect(reliefCard!.textContent).toMatch(/PublisherUN OCHA/);
+    expect(reliefCard!.textContent).toMatch(
+      /Attribution for this registry entry/
+    );
+    // A non-matching registry source is filtered out.
+    expect(screen.queryByText("UNHCR Data Portal")).not.toBeInTheDocument();
+    // ReliefWeb-sourced evidence stays; UNHCR-sourced evidence is filtered out.
+    expect(
+      screen.getByText(/earthquake shelter needs in myanmar/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/continued large-scale displacement in sudan/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/sources and .* evidence records shown/i)
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /clear find/i }));
+    expect(input).toHaveValue("");
+    expect(screen.getAllByText("UNHCR Data Portal").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/continued large-scale displacement in sudan/i)
+    ).toBeInTheDocument();
+  });
+
+  it("find with no matches explains that no listed record matches — never absence of need — and clearing restores both lists", async () => {
+    const user = userEvent.setup();
+    renderSources();
+    const input = screen.getByRole("searchbox", {
+      name: /find within listed sources and evidence/i,
+    });
+    await user.type(input, "zzznoresultterm");
+    expect(
+      screen.getByRole("heading", {
+        name: /no sources or evidence records match your find/i,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/no listed source or evidence record matches/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/not evidence that there is no need/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText("UNHCR Data Portal")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /clear find/i }));
+    expect(screen.getAllByText("UNHCR Data Portal").length).toBeGreaterThan(0);
   });
 
   it("makes evidence records traceable: claim, source, dates, verification, confidence; corrections explained", () => {

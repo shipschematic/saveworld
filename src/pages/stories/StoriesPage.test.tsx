@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { sampleDataset, type DomainDataset } from "../../domain";
@@ -118,6 +119,61 @@ describe("stories list page", () => {
     });
     expect(impactLinks.length).toBeGreaterThan(0);
     expect(impactLinks[0]).toHaveAttribute("href", "/impact");
+  });
+
+  it("find filters published stories by multiple keywords across fields, and clearing restores the full list", async () => {
+    const user = userEvent.setup();
+    renderStories(draftDataset);
+    const input = screen.getByRole("searchbox", {
+      name: /find within listed stories/i,
+    });
+    await user.type(input, "ukraine shelter");
+    expect(
+      screen.getByRole("link", { name: /shelter support in ukraine/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /myanmar earthquake recovery/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/1 of 2 published stories shown/i)
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /clear find/i }));
+    expect(input).toHaveValue("");
+    expect(
+      screen.getByRole("link", { name: /myanmar earthquake recovery/i })
+    ).toBeInTheDocument();
+    // Draft stories are never listed, even by a find that only matches them.
+    expect(
+      screen.queryByText(/unpublished draft headline should not appear/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("find with no matches explains that no listed record matches — never absence of need — and clearing restores the list", async () => {
+    const user = userEvent.setup();
+    renderStories(draftDataset);
+    const input = screen.getByRole("searchbox", {
+      name: /find within listed stories/i,
+    });
+    // "unpublished" matches only the (unlisted) draft story.
+    await user.type(input, "unpublished");
+    expect(
+      screen.getByRole("heading", {
+        name: /no published stories match your find/i,
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/no listed published stor/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/not evidence that there is no need/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /shelter support in ukraine/i })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /clear find/i }));
+    expect(
+      screen.getByRole("link", { name: /shelter support in ukraine/i })
+    ).toBeInTheDocument();
   });
 
   it("does not render crisis imagery or lives-saved style counters", () => {
