@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { assessOpportunityAccess } from "../../components/opportunities/opportunity-access";
 import {
   assessOpportunityGap,
   getAttributionFreshness,
@@ -135,7 +136,13 @@ export default function CrisisProfilePage({
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
   const referenceNow = now ?? dataset.capturedAt;
-  const referenceDate = useMemo(() => new Date(referenceNow), [referenceNow]);
+  // Trust/donation eligibility uses the current instant (injectable via
+  // `now` for tests): expired assessments withdraw CTAs in production.
+  // Freshness display above stays at the labelled capture instant.
+  const eligibilityDate = useMemo(
+    () => (now ? new Date(now) : new Date()),
+    [now]
+  );
 
   const sourcesById = useMemo(
     () => new Map(dataset.sources.map((s) => [s.id, s])),
@@ -242,7 +249,7 @@ export default function CrisisProfilePage({
       !isTrustedDonationOrganization(
         organization,
         dataset.trustAssessments,
-        referenceDate
+        eligibilityDate
       )
     ) {
       return `Trust: ${classification} — not a trusted donation destination`;
@@ -517,7 +524,7 @@ export default function CrisisProfilePage({
                   !isTrustedDonationOrganization(
                     organization,
                     dataset.trustAssessments,
-                    referenceDate
+                    eligibilityDate
                   ) ? (
                     <p className="text-sm text-slate-700">
                       This organization is not presented as a trusted donation
@@ -571,7 +578,7 @@ export default function CrisisProfilePage({
                   organization,
                   dataset.trustAssessments,
                   appeal,
-                  referenceDate
+                  eligibilityDate
                 );
               const reasons: string[] = [];
               if (appeal.status !== "active")
@@ -586,7 +593,7 @@ export default function CrisisProfilePage({
                 !isTrustedDonationOrganization(
                   organization,
                   dataset.trustAssessments,
-                  referenceDate
+                  eligibilityDate
                 )
               )
                 reasons.push(
@@ -691,6 +698,12 @@ export default function CrisisProfilePage({
               const organization = organizationsById.get(
                 opportunity.organizationId
               );
+              const access = assessOpportunityAccess({
+                opportunity,
+                organization,
+                assessments: dataset.trustAssessments,
+                now: eligibilityDate,
+              });
               return (
                 <li
                   key={opportunity.id}
@@ -721,7 +734,9 @@ export default function CrisisProfilePage({
                       ? formatDate(opportunity.lastCheckedAt)
                       : "Unknown"}
                   </p>
-                  {opportunity.applicationUrl && organization ? (
+                  {access.actionable &&
+                  opportunity.applicationUrl &&
+                  organization ? (
                     <p className="mt-3">
                       <a
                         href={opportunity.applicationUrl}
@@ -731,6 +746,11 @@ export default function CrisisProfilePage({
                       >
                         View opportunity through {organization.name} (external)
                       </a>
+                    </p>
+                  ) : access.reasons.length > 0 ? (
+                    <p className="mt-3 text-sm text-slate-700">
+                      Applications are not currently open through this listing:{" "}
+                      {access.reasons.join(" ")}
                     </p>
                   ) : null}
                   <AttributionLine

@@ -32,8 +32,9 @@ import type {
  * or payment information and requires no account here — each CTA opens
  * the operating organization's own official destination.
  *
- * Freshness/trust reference instant defaults to the dataset capture
- * instant (injectable via `now` for tests), matching crisis profiles.
+ * Freshness/trust reference instant defaults to the current instant
+ * (injectable via `now` for tests), so expired trust assessments
+ * withdraw appeals in production instead of staying eligible.
  * Trust classification and crisis relevance stay separate axes; listing
  * order is neutral alphabetical by operating organization.
  */
@@ -51,10 +52,7 @@ export default function DonatePage({
   dataset?: DomainDataset;
   now?: Date;
 }) {
-  const referenceNow = useMemo(
-    () => now ?? new Date(dataset.capturedAt),
-    [dataset.capturedAt, now]
-  );
+  const referenceNow = useMemo(() => now ?? new Date(), [now]);
   const defaults = useMemo(createDefaultDonationFilters, []);
   const [filters, setFilters] = useState<DonationDiscoveryFilters>(defaults);
 

@@ -98,25 +98,39 @@ test("MATCH: under-addressed need discovery shows evidence labels, no score", as
   await expect(page.getByText(/5 needs shown/i)).toBeVisible();
 });
 
-test("ACT: donation CTA is external-only with official destination and last-checked date", async ({
+test("ACT: donation CTA is external-only with official destination and last-checked date, or explicitly gated closed", async ({
   page,
 }) => {
   await page.goto("/donate");
   await expect(
     page.getByRole("heading", { level: 1, name: /donate/i })
   ).toBeVisible();
+  await expect(page.getByText(/does not collect/i).first()).toBeVisible();
   const cta = page
     .getByRole("link", { name: /Donate through World Food Programme/i })
     .first();
-  await expect(cta).toBeVisible();
-  await expect(cta).toHaveAttribute("href", "https://www.wfp.org/");
-  await expect(cta).toHaveAttribute("target", "_blank");
-  await expect(cta).toHaveAttribute("rel", /noopener/);
-  await expect(cta).toHaveAttribute("rel", /noreferrer/);
-  await expect(page.getByText(/does not collect/i).first()).toBeVisible();
-  await expect(
-    page.getByText(/Destination last checked/i).first()
-  ).toBeVisible();
+  if ((await cta.count()) > 0) {
+    // Eligible path: only ever the organization's official destination.
+    await expect(cta).toBeVisible();
+    await expect(cta).toHaveAttribute("href", "https://www.wfp.org/");
+    await expect(cta).toHaveAttribute("target", "_blank");
+    await expect(cta).toHaveAttribute("rel", /noopener/);
+    await expect(cta).toHaveAttribute("rel", /noreferrer/);
+    await expect(
+      page.getByText(/Destination last checked/i).first()
+    ).toBeVisible();
+  } else {
+    // Gated path (expired trust at runtime): no appeals are presented as
+    // eligible donation destinations, and no in-platform payment is offered.
+    await expect(
+      page.getByRole("heading", {
+        name: /No eligible donation appeals are listed/i,
+      })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Donate through/i })
+    ).toHaveCount(0);
+  }
 });
 
 test("ACT: opportunity application is external-only or explicitly gated closed", async ({

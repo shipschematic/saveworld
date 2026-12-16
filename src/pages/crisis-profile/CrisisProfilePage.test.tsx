@@ -23,7 +23,9 @@ function renderProfile(
       <Routes>
         <Route
           path="/crises/:slug"
-          element={<CrisisProfilePage dataset={dataset} />}
+          element={
+            <CrisisProfilePage dataset={dataset} now={dataset.capturedAt} />
+          }
         />
       </Routes>
     </MemoryRouter>
