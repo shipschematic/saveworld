@@ -202,6 +202,12 @@ export default function GlobeSection({
             tabIndex={0}
             onKeyDown={handleGlobeKeyDown}
             className="mt-3 h-80 cursor-grab bg-slate-950 sm:h-96 lg:h-[28rem]"
+            style={{
+              // Subtle depth behind the globe; stays within a few RGB
+              // steps of slate-950 so the framing pixel threshold holds.
+              backgroundImage:
+                "radial-gradient(circle at 50% 45%, #0a1428 0%, #020617 70%)",
+            }}
           >
             <GlobeErrorBoundary resetKey={resetKey} onRetry={handleRetry}>
               <Suspense

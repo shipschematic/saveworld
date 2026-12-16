@@ -1,27 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Crisis } from "../../domain/index";
 import {
-  CATEGORY_MARKER_ENCODING,
-  STATUS_MARKER_CUES,
-  latLonToPosition,
-  severityMarkerScale,
-  type MarkerGeometryKind,
-} from "./marker-encoding";
-import {
-  ATMOSPHERE_SCALE,
-  GLOBE_FIT_RADIUS,
   GLOBE_RADIUS,
-  cameraDistanceForGlobe,
-  clampGlobeTilt,
-  globeRotateStep,
-  graticulePositions,
+  graticuleLayers,
   initialGlobeRotationY,
   type GlobeRotateDirection,
 } from "./globe-framing";
+import {
+  clampFrameDelta,
+  dprForWidth,
+  starfieldPositions,
+} from "./globe-visuals";
+import GlobeAtmosphere from "./GlobeAtmosphere";
+import GlobeCameraRig, { GLOBE_CAMERA_FOV } from "./GlobeCameraRig";
+import GlobeControls from "./GlobeControls";
+import GlobeMarker from "./GlobeMarker";
 
-const GLOBE_CAMERA_FOV = 40;
 const GLOBE_AXIS_TILT = 0.32;
 
 interface GlobeCanvasProps {
@@ -41,243 +37,63 @@ interface GlobeCanvasProps {
   ) => void;
 }
 
-function MarkerGeometry({
-  kind,
-  size,
-}: {
-  kind: MarkerGeometryKind;
-  size: number;
-}) {
-  switch (kind) {
-    case "octahedron":
-      return <octahedronGeometry args={[size, 0]} />;
-    case "cone":
-      return <coneGeometry args={[size * 0.75, size * 1.5, 6]} />;
-    case "box":
-      return <boxGeometry args={[size * 1.3, size * 1.3, size * 1.3]} />;
-    case "cylinder":
-      return (
-        <cylinderGeometry args={[size * 0.8, size * 0.8, size * 1.5, 10]} />
-      );
-    case "sphere":
-      return <sphereGeometry args={[size * 0.85, 14, 10]} />;
-    case "tetrahedron":
-      return <tetrahedronGeometry args={[size * 1.15, 0]} />;
-    case "icosahedron":
-      return <icosahedronGeometry args={[size * 0.95, 0]} />;
-  }
-}
-
-function CrisisMarker({
-  crisis,
-  isSelected,
-  onSelect,
-}: {
-  crisis: Crisis;
-  isSelected: boolean;
-  onSelect: GlobeCanvasProps["onSelect"];
-}) {
-  const location = crisis.location;
-  const position = useMemo(
-    () =>
-      location
-        ? latLonToPosition(
-            location.latitude,
-            location.longitude,
-            GLOBE_RADIUS + 0.04
-          )
-        : null,
-    [location]
-  );
-  const quaternion = useMemo(() => {
-    if (!position) return null;
-    const normal = new THREE.Vector3(...position).normalize();
-    return new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      normal
+/**
+ * Sparse drifting backdrop points. Mounted only when motion is allowed:
+ * the reduced-motion framing screenshot must see the plain backdrop.
+ */
+function Starfield() {
+  const groupRef = useRef<THREE.Group>(null);
+  const positions = useMemo(() => starfieldPositions(90, { seed: 41 }), []);
+  const geometry = useMemo(() => {
+    const buffer = new THREE.BufferGeometry();
+    buffer.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(positions, 3)
     );
-  }, [position]);
+    return buffer;
+  }, [positions]);
 
-  if (!location || !position || !quaternion) return null;
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
-  const encoding = CATEGORY_MARKER_ENCODING[crisis.category];
-  const statusCue = STATUS_MARKER_CUES[crisis.status];
-  const size =
-    0.07 * severityMarkerScale(crisis.severity.level) * (isSelected ? 1.5 : 1);
+  useFrame((_, delta) => {
+    if (!groupRef.current) return;
+    const step = clampFrameDelta(delta);
+    groupRef.current.rotation.y += step * 0.012;
+    groupRef.current.rotation.x += step * 0.004;
+  });
 
   return (
-    <group
-      position={position}
-      ref={(group) => {
-        if (group) group.quaternion.copy(quaternion);
-      }}
-    >
-      <mesh
-        onClick={(event) => {
-          // Ignore clicks that ended a drag-rotate (pointer travel), so
-          // rotating the globe never accidentally selects a marker.
-          if (event.delta > 5) return;
-          event.stopPropagation();
-          onSelect(crisis, "globe");
-        }}
-        onPointerOver={() => {
-          document.body.style.cursor = "pointer";
-        }}
-        onPointerOut={() => {
-          document.body.style.cursor = "";
-        }}
-      >
-        <MarkerGeometry kind={encoding.geometry} size={size} />
-        <meshStandardMaterial
-          color={encoding.color}
-          emissive={encoding.color}
-          emissiveIntensity={isSelected ? 0.65 : 0.25}
-          roughness={0.35}
-          metalness={0.1}
+    <group ref={groupRef}>
+      <points geometry={geometry} raycast={() => null}>
+        <pointsMaterial
+          color="#7dd3fc"
+          size={0.045}
+          sizeAttenuation
+          transparent
+          opacity={0.45}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
         />
-      </mesh>
-      {statusCue.kind === "ring" ? (
-        <mesh position={[0, size * 0.4, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[size * 2, size * 0.16, 8, 28]} />
-          <meshBasicMaterial color="#f8fafc" />
-        </mesh>
-      ) : null}
-      {statusCue.kind === "flat-ring" ? (
-        <mesh position={[0, size * 0.85, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[size * 1.5, size * 0.12, 8, 28]} />
-          <meshBasicMaterial color="#f8fafc" transparent opacity={0.75} />
-        </mesh>
-      ) : null}
-      {statusCue.kind === "spike" ? (
-        <mesh position={[0, size * 1.9, 0]}>
-          <coneGeometry args={[size * 0.35, size * 1.8, 6]} />
-          <meshBasicMaterial color="#f8fafc" />
-        </mesh>
-      ) : null}
+      </points>
     </group>
   );
 }
 
 /**
- * Pointer-drag rotation + context-loss reporting. Dragging invalidates a
- * frame so reduced-motion "demand" frameloop still responds to input
- * without running a continuous animation loop.
+ * Pauses the render loop while the tab is hidden and restores the
+ * reduced-motion-aware frameloop when it becomes visible again.
  */
-function GlobeControls({
-  tiltRef,
-  spinRef,
-  draggingRef,
-  onContextLost,
-  onRegisterRotate,
-}: {
-  tiltRef: React.RefObject<THREE.Group | null>;
-  spinRef: React.RefObject<THREE.Group | null>;
-  draggingRef: React.RefObject<boolean>;
-  onContextLost?: () => void;
-  onRegisterRotate?: GlobeCanvasProps["onRegisterRotate"];
-}) {
-  const gl = useThree((state) => state.gl);
-  const invalidate = useThree((state) => state.invalidate);
+function RendererSettings({ reducedMotion }: { reducedMotion: boolean }) {
+  const setFrameloop = useThree((state) => state.setFrameloop);
 
   useEffect(() => {
-    const element = gl.domElement;
-    let lastX = 0;
-    let lastY = 0;
-
-    const onPointerDown = (event: PointerEvent) => {
-      draggingRef.current = true;
-      lastX = event.clientX;
-      lastY = event.clientY;
-      element.setPointerCapture?.(event.pointerId);
-    };
-    const onPointerMove = (event: PointerEvent) => {
-      if (!draggingRef.current || !spinRef.current || !tiltRef.current) return;
-      const dx = event.clientX - lastX;
-      const dy = event.clientY - lastY;
-      lastX = event.clientX;
-      lastY = event.clientY;
-      spinRef.current.rotation.y += dx * 0.005;
-      tiltRef.current.rotation.x = clampGlobeTilt(
-        tiltRef.current.rotation.x + dy * 0.005
-      );
-      invalidate();
-    };
-    const onPointerUp = () => {
-      draggingRef.current = false;
-    };
-    const onContextLostEvent = () => {
-      onContextLost?.();
-    };
-
-    element.addEventListener("pointerdown", onPointerDown);
-    element.addEventListener("pointermove", onPointerMove);
-    element.addEventListener("pointerup", onPointerUp);
-    element.addEventListener("pointercancel", onPointerUp);
-    element.addEventListener("webglcontextlost", onContextLostEvent);
-    return () => {
-      element.removeEventListener("pointerdown", onPointerDown);
-      element.removeEventListener("pointermove", onPointerMove);
-      element.removeEventListener("pointerup", onPointerUp);
-      element.removeEventListener("pointercancel", onPointerUp);
-      element.removeEventListener("webglcontextlost", onContextLostEvent);
-      document.body.style.cursor = "";
-    };
-  }, [gl, spinRef, tiltRef, draggingRef, invalidate, onContextLost]);
-
-  // Keyboard/button rotation (ticket 39, ISSUE-038): same spin/tilt
-  // refs and tilt clamp as pointer drag, so non-pointer input reaches
-  // the identical rotation state. Invalidates a frame so the
-  // reduced-motion "demand" frameloop still renders each step.
-  useEffect(() => {
-    if (!onRegisterRotate) return;
-    onRegisterRotate((direction) => {
-      if (!spinRef.current || !tiltRef.current) return;
-      const step = globeRotateStep(direction);
-      spinRef.current.rotation.y += step.spinDelta;
-      tiltRef.current.rotation.x = clampGlobeTilt(
-        tiltRef.current.rotation.x + step.tiltDelta
-      );
-      invalidate();
-    });
-    return () => onRegisterRotate(null);
-  }, [invalidate, onRegisterRotate, spinRef, tiltRef]);
-
-  return null;
-}
-
-/**
- * Frames the complete sphere (including atmosphere) inside the live
- * container: distance derives from the vertical fov and the current
- * aspect, so desktop, tablet and mobile all show the whole globe
- * (ticket 34, ISSUE-007 — the old fixed distance cropped it).
- */
-function GlobeCameraRig() {
-  const camera = useThree((state) => state.camera);
-  const size = useThree((state) => state.size);
-  const invalidate = useThree((state) => state.invalidate);
-
-  useEffect(() => {
-    const perspectiveCamera = camera as THREE.PerspectiveCamera;
-    if (
-      !perspectiveCamera ||
-      typeof perspectiveCamera.updateProjectionMatrix !== "function"
-    ) {
-      return;
-    }
-    perspectiveCamera.fov = GLOBE_CAMERA_FOV;
-    perspectiveCamera.position.set(
-      0,
-      0,
-      cameraDistanceForGlobe({
-        radius: GLOBE_FIT_RADIUS,
-        fovDegrees: GLOBE_CAMERA_FOV,
-        aspect: size.width / size.height,
-      })
-    );
-    perspectiveCamera.lookAt(0, 0, 0);
-    perspectiveCamera.updateProjectionMatrix();
-    invalidate();
-  }, [camera, invalidate, size.height, size.width]);
+    const activeFrameloop = reducedMotion ? "demand" : "always";
+    const apply = () =>
+      setFrameloop(document.hidden ? "never" : activeFrameloop);
+    apply();
+    document.addEventListener("visibilitychange", apply);
+    return () => document.removeEventListener("visibilitychange", apply);
+  }, [reducedMotion, setFrameloop]);
 
   return null;
 }
@@ -286,10 +102,11 @@ function GlobeScene({
   crises,
   selectedCrisisId,
   autoRotate,
+  reducedMotion,
   onSelect,
   onContextLost,
   onRegisterRotate,
-}: Omit<GlobeCanvasProps, "reducedMotion">) {
+}: GlobeCanvasProps) {
   const tiltRef = useRef<THREE.Group>(null);
   const spinRef = useRef<THREE.Group>(null);
   const draggingRef = useRef(false);
@@ -318,27 +135,31 @@ function GlobeScene({
     }
   }, []);
 
-  const graticuleGeometry = useMemo(() => {
+  const graticule = useMemo(() => graticuleLayers(GLOBE_RADIUS), []);
+  const majorGraticule = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       "position",
-      new THREE.Float32BufferAttribute(graticulePositions(GLOBE_RADIUS), 3)
+      new THREE.Float32BufferAttribute(graticule.major, 3)
     );
     return geometry;
-  }, []);
+  }, [graticule]);
+  const minorGraticule = useMemo(() => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(graticule.minor, 3)
+    );
+    return geometry;
+  }, [graticule]);
 
   // Imperative geometry is not disposed by R3F's JSX teardown.
   useEffect(() => {
     return () => {
-      graticuleGeometry.dispose();
+      majorGraticule.dispose();
+      minorGraticule.dispose();
     };
-  }, [graticuleGeometry]);
-
-  useFrame((_, delta) => {
-    if (autoRotate && !draggingRef.current && spinRef.current) {
-      spinRef.current.rotation.y += delta * 0.07;
-    }
-  });
+  }, [majorGraticule, minorGraticule]);
 
   useEffect(() => {
     invalidate();
@@ -348,22 +169,28 @@ function GlobeScene({
   // on unmount; the renderer itself is disposed when <Canvas> unmounts.
   return (
     <>
-      <ambientLight intensity={0.85} />
-      <directionalLight position={[5, 3, 5]} intensity={1.4} />
+      {/* Three-point recipe: cool hemisphere base, warm key, cool fill,
+          pale rim. No flat ambient. */}
+      <hemisphereLight args={["#7dd3fc", "#0b1220", 0.65]} />
+      <directionalLight position={[-5, 7, 6]} color="#fff1dc" intensity={2.2} />
+      <directionalLight position={[6, 2, 5]} color="#9fb4c8" intensity={0.7} />
+      <directionalLight position={[3, 5, -8]} color="#a5f3fc" intensity={1.1} />
       <GlobeControls
         tiltRef={tiltRef}
         spinRef={spinRef}
         draggingRef={draggingRef}
+        autoRotate={autoRotate}
+        reducedMotion={reducedMotion}
         onContextLost={onContextLost}
         onRegisterRotate={onRegisterRotate}
       />
-      <GlobeCameraRig />
+      <GlobeCameraRig reducedMotion={reducedMotion} />
+      <RendererSettings reducedMotion={reducedMotion} />
+      {!reducedMotion ? <Starfield /> : null}
       <group ref={tiltRef} rotation={[GLOBE_AXIS_TILT, 0, 0]}>
         <group ref={setSpinGroup}>
           {/* Stylised sphere + latitude/longitude graticule: indicative
-            position only. The operational map owns geographic truth.
-            The graticule reads as geography, unlike the old wireframe
-            triangulation (ticket 34, ISSUE-007). */}
+            position only. The operational map owns geographic truth. */}
           {/* Sphere swallows clicks so far-side markers cannot be activated
             through the globe; markers only receive events when in front. */}
           <mesh
@@ -371,32 +198,28 @@ function GlobeScene({
               event.stopPropagation();
             }}
           >
-            <sphereGeometry args={[GLOBE_RADIUS, 48, 32]} />
+            <sphereGeometry args={[GLOBE_RADIUS, 64, 48]} />
             <meshStandardMaterial
               color="#0e3a4d"
-              roughness={0.85}
-              metalness={0.1}
+              roughness={0.6}
+              metalness={0.25}
+              emissive="#062a38"
+              emissiveIntensity={0.3}
             />
           </mesh>
-          <lineSegments geometry={graticuleGeometry} raycast={() => null}>
-            <lineBasicMaterial color="#7dd3fc" transparent opacity={0.32} />
+          <lineSegments geometry={majorGraticule} raycast={() => null}>
+            <lineBasicMaterial color="#7dd3fc" transparent opacity={0.42} />
           </lineSegments>
-          {/* Atmosphere halo (restrained; included in the fit radius) */}
-          <mesh scale={ATMOSPHERE_SCALE} raycast={() => null}>
-            <sphereGeometry args={[GLOBE_RADIUS, 32, 24]} />
-            <meshBasicMaterial
-              color="#38bdf8"
-              transparent
-              opacity={0.08}
-              side={THREE.BackSide}
-              depthWrite={false}
-            />
-          </mesh>
+          <lineSegments geometry={minorGraticule} raycast={() => null}>
+            <lineBasicMaterial color="#7dd3fc" transparent opacity={0.16} />
+          </lineSegments>
+          <GlobeAtmosphere />
           {crises.map((crisis) => (
-            <CrisisMarker
+            <GlobeMarker
               key={crisis.id}
               crisis={crisis}
               isSelected={crisis.id === selectedCrisisId}
+              reducedMotion={reducedMotion}
               onSelect={onSelect}
             />
           ))}
@@ -410,16 +233,38 @@ function GlobeScene({
  * Lazily-loaded Three.js / React Three Fiber globe chunk (route-only,
  * spec §4.17). Imported via React.lazy in GlobeSection so the main
  * interface and crisis list are usable while it initialises.
- * Device pixel ratio is capped and no shadows are rendered.
+ * Device pixel ratio is capped per viewport tier and no shadows are
+ * rendered.
  */
 export default function GlobeCanvas(props: GlobeCanvasProps) {
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window === "undefined" ? 1024 : window.innerWidth
+  );
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const dpr = useMemo(() => dprForWidth(viewportWidth), [viewportWidth]);
+
   return (
     <Canvas
-      dpr={[1, 1.75]}
+      dpr={dpr}
       camera={{ position: [0, 0, 6], fov: GLOBE_CAMERA_FOV }}
       frameloop={props.reducedMotion ? "demand" : "always"}
       performance={{ min: 0.5 }}
-      gl={{ antialias: true, alpha: true }}
+      gl={{
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+        stencil: false,
+      }}
+      onCreated={({ gl }) => {
+        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMappingExposure = 1.05;
+      }}
       aria-hidden="true"
     >
       <GlobeScene {...props} />

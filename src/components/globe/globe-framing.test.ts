@@ -10,6 +10,7 @@ import {
   cameraDistanceForGlobe,
   clampGlobeTilt,
   globeRotateStep,
+  graticuleLayers,
   graticulePositions,
   initialGlobeRotationY,
   steppedGlobeTilt,
@@ -167,5 +168,52 @@ describe("graticule (legible geography cues)", () => {
     // A parallel other than the equator (e.g. ±20°/±40°/±60° bands).
     const ys = new Set(points.map(([, y]) => y.toFixed(4)));
     expect(ys.size).toBeGreaterThan(3);
+  });
+
+  it("major/minor layers partition the full graticule exactly", () => {
+    const all = graticulePositions(GLOBE_RADIUS);
+    const { major, minor } = graticuleLayers(GLOBE_RADIUS);
+    expect(major.length + minor.length).toBe(all.length);
+    expect(major.length).toBeGreaterThan(0);
+    expect(minor.length).toBeGreaterThan(major.length);
+
+    // Same segments, regardless of which layer holds them.
+    const segments = (positions: number[]) => {
+      const result: string[] = [];
+      for (let i = 0; i < positions.length; i += 6) {
+        result.push(
+          positions
+            .slice(i, i + 6)
+            .map((value) => value.toFixed(5))
+            .join(",")
+        );
+      }
+      return result.sort();
+    };
+    expect([...segments(major), ...segments(minor)].sort()).toEqual(
+      segments(all)
+    );
+  });
+
+  it("major lines are the equator, prime meridian and 60° sextants", () => {
+    const { major } = graticuleLayers(GLOBE_RADIUS);
+    for (let i = 0; i < major.length; i += 6) {
+      const x = major[i]!;
+      const y = major[i + 1]!;
+      const z = major[i + 2]!;
+      const y2 = major[i + 4]!;
+      if (Math.abs(y - y2) < 1e-9) {
+        // A parallel: recover latitude from y = r·cos(phi).
+        const phi = Math.acos(Math.min(1, Math.abs(y) / GLOBE_RADIUS));
+        const latitude = 90 - (phi * 180) / Math.PI;
+        const remainder = Math.abs(latitude) % 60;
+        expect(Math.min(remainder, 60 - remainder)).toBeCloseTo(0, 6);
+      } else {
+        // A meridian: recover longitude from the XZ azimuth.
+        const longitude = (Math.atan2(z, -x) * 180) / Math.PI - 180;
+        const remainder = Math.abs(longitude) % 60;
+        expect(Math.min(remainder, 60 - remainder)).toBeCloseTo(0, 6);
+      }
+    }
   });
 });

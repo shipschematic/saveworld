@@ -132,6 +132,15 @@ test.describe("explore globe", () => {
       // canvas-element clip at the right edge and fake a cropped sphere.
       const globe = page.getByRole("group", { name: /Stylised 3D globe/i });
       await expect(globe).toBeVisible();
+      // Emulated mobile Chrome draws a translucent overlay scrollbar a
+      // device pixel wide over the container edge. It is browser chrome,
+      // not globe content, and its dark neutral colour defeats the strip
+      // scan below. Hide scrollbars so the bbox is measured against the
+      // true container edges (a cropped sphere would still reach them).
+      await page.addStyleTag({
+        content:
+          "::-webkit-scrollbar { display: none; } html { scrollbar-width: none; }",
+      });
       const screenshot = await globe.screenshot();
       const analysis = await page.evaluate(
         async ({ image }) => {
@@ -147,9 +156,12 @@ test.describe("explore globe", () => {
           const { width, height } = offscreen;
           const data = ctx.getImageData(0, 0, width, height).data;
 
-          // Mobile overlay scrollbars can enter the clip at the right
-          // edge as a neutral-grey strip; exclude that strip from the
-          // framing evidence (a cropped sphere would still reach it).
+          // Mobile emulation renders the element at a fractional
+          // device-pixel width (e.g. 358 CSS px at DPR 2.75), so the
+          // last column is a neutral blend of the container and the
+          // page behind it; overlay scrollbars can add a grey strip
+          // too. Exclude that neutral strip from the framing evidence
+          // (a cropped sphere would still reach it).
           let contentRight = width;
           stripScan: for (let x = width - 1; x >= width * 0.9; x -= 1) {
             let grey = 0;
@@ -163,8 +175,8 @@ test.describe("explore globe", () => {
               if (
                 Math.abs(r - g) < 12 &&
                 Math.abs(g - b) < 18 &&
-                r > 90 &&
-                r < 180
+                r > 40 &&
+                r < 200
               ) {
                 grey += 1;
               }
